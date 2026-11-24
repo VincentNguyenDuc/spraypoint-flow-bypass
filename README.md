@@ -65,7 +65,7 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 | `10-websearch` | H2 on a published workload | uniform | small-flow cutoff 10 KB, 100 KB, 1 MB; load 0.3–0.7 | 561–563 | WebSearch flow sizes |
 | `11-hadoop` | H2 on a published workload | uniform | the same cutoffs; load 0.3–0.7 | 561–563 | Hadoop flow sizes |
 
-Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it; none are pinned yet, so the report has no results until the sweeps are run and pinned.
+Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to `experiments/results/remote/2026-11-23_merged`, which combines 01–07 from batch `2026-11-20_150340_453fe48` with Yusong's 08–11 from `2026-11-14_105332_5770a94-yusong`; its `SOURCES.md` explains why the two can be mixed. Since results are not committed, regenerating the figures needs that folder.
 
 ## Workflow
 

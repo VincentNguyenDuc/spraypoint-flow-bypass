@@ -3,8 +3,30 @@
 
 \subsection{Is the safe region realistic?}
 
-The models give a share of small bytes $f$ below which the bypass is safe even under worst-case traffic. Real datacenter traffic is dominated by a few large flows, so we compare that threshold with the share of bytes in small flows for two published flow-size distributions, the web search workload from DCTCP~\cite{dctcp} and Facebook's Hadoop workload~\cite{fbdc}, as distributed with HPCC~\cite{hpcc} (\file{experiments/workloads/}), at several small-flow cutoffs (\secref{sec:h2-uniform}). Two caveats: these are averages over all pairs, and services that exchange mostly small messages can have pairs far above them; and modern services often reuse long-lived connections, so ``small'' should mean a small message, not a short connection.
+The models give a share of small bytes $f$ below which the bypass is safe even under worst-case traffic. Real datacenter traffic is dominated by a few large flows, so we compare that threshold with the share of bytes in small flows for two published flow-size distributions, the web search workload from DCTCP~\cite{dctcp} and Facebook's Hadoop workload~\cite{fbdc}, as distributed with HPCC~\cite{hpcc} (\file{experiments/workloads/}), at several small-flow cutoffs (\secref{sec:h2-uniform}).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Small-flow cutoff & 10\,KB & 100\,KB & 1\,MB \\
+\midrule
+WebSearch & 0.04\% & 1.0\% & 5.0\% \\
+Hadoop & 0.48\% & 7.9\% & 31.6\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+At the paper's scale the bypass is free in the worst case only up to $f \approx 5\%$, and only if traffic is split as well as the LP would split it; under ECMP it costs from the first percent, 4\% of worst-case throughput at $f$ = 1\% and 19\% at 5\% (\autoref{tab:model-throughput}). So a 10\,KB cutoff is safe for both workloads by any measure, and costs at most a few percent of worst-case throughput under ECMP. A 100\,KB cutoff is inside the threshold for WebSearch ($f$ = 1\%) but past it for Hadoop (7.9\%), and a 1\,MB cutoff is at it for WebSearch and far past it for Hadoop. Under uniform traffic none of these cutoffs cost anything (\autoref{tab:uniform-workloads}). The threshold matters only when a few pairs carry most of the traffic.
+
+Two caveats: these are averages over all pairs, and services that exchange mostly small messages can have pairs far above them; and modern services often reuse long-lived connections, so ``small'' should mean a small message, not a short connection.
 
 \subsection{What the models can and can't tell us}
 
-The models predict who pays, when, and how much throughput the worst pair keeps at saturation. They are fluid models of a permutation at full load, so they predict throughput, not latency. They also assume many flows split exactly evenly; real hashing of a few flows is lumpier.
+The models predict who pays, when, and how much throughput the worst pair keeps at saturation, and ns-3 bears out all three (\secref{sec:models-vs-sim}). The pairs with one shortest path lose; the cost appears once the load passes the saturation point the checker computes; and near saturation the worst pair keeps what the checker predicts, within a few points.
+
+They are fluid models of a permutation at full load, so they predict throughput, not latency. The first sign of trouble in ns-3 was latency: small flows between neighbors timed out twice as often at a share and load where the slowest large flows lost only 7\%, because a single direct link is a single queue. They also assume many flows split exactly evenly. Real hashing of a few flows is lumpier, which is why the cost begins slightly below the predicted saturation load. Finally, the formulas assume single-path pairs never share a link. At the paper's scale ($d^2/n = 4.1$) that is close enough, and the formulas match the checker within a few points; on our network ($d^2/n = 1$) it isn't, and only the checker, which counts shared links, predicts ns-3.
+
+\subsection{Limits of our evidence}
+
+Our simulated fabric is a quarter of the paper's in degree, and the bypass's worst case is milder on it: at $f$ = 10\% ECMP keeps 92\% of worst-case throughput on our network but 68\% at the paper's scale (\autoref{tab:model-throughput}). The simulation therefore understates the worst-case cost at scale, which only the flow-level checker covers. Timeouts are inferred from completion times and retransmissions rather than counted, which can overcount them for small flows larger than 10\,KB; this affects both modes alike. Each setting has 3 seeds, enough to show that the uniform-traffic gains are consistent seed by seed, but not to resolve changes of a few percent in the slowest 1\% of large flows, which in the heavy-tailed workloads depends on a handful of flows.

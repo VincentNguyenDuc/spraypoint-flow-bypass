@@ -13,6 +13,7 @@ import warnings
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -27,7 +28,12 @@ REMOTE = common.RESULTS_ROOT / "remote"
 # The batch each sweep's figures come from, such as
 #     "03-load-sweep": REMOTE / "2026-11-20_120000_abc1234",
 # so the report always shows the same runs.  Pin each sweep once its rerun finishes.
-BATCHES = {}
+# 2026-11-23_merged holds 01-07 from 2026-11-20_150340_453fe48 and 08-11 from
+# 2026-11-14_105332_5770a94-yusong; its SOURCES.md says why the two can be mixed.
+MERGED = REMOTE / "2026-11-23_merged"
+BATCHES = {sweep: MERGED for sweep in [
+    "03-load-sweep", "04-oversubscription", "05-bypass-model", "06-permutation", "07-share-sweep",
+    "08-small-fraction", "09-small-size", "10-websearch", "11-hadoop"]}
 REPORT = common.ROOT / "report"
 FIGURES = REPORT / "figures"
 TABLES = REPORT / "tables"
@@ -299,6 +305,22 @@ def permutation(pair_loads, checks):
     write_table("permutation-large", ["$f$", "Load", "Mean", "Slowest 1\\%"],
                 rows, "lrrr", [2 * i for i in range(len(shares))])
 
+    # When the fabric saturates: the checker's ECMP oversubscription r for the same
+    # permutation as ns-3 (matching 0), averaged over seeds.  r is in units of a router's
+    # full rate, its d fabric links, and its hosts offer hosts/d of that at load 1, so the
+    # busiest link fills at load (d / hosts) / r.
+    nodes, degree = int(runs[0].options["nodes"]), int(runs[0].options["degree"])
+    hosts = runs[0].hosts
+    same = checks[(checks["nodes"] == nodes) & (checks["matching"] == 0) & (checks["mode"] == "shortest")]
+    r_none = same.groupby("seed")["ecmp_r_none"].first().mean()
+    rows = []
+    for share in shares:
+        r = np.mean([np.interp(share, g["share"], g["ecmp_r"]) for _, g in same.sort_values("share").groupby("seed")])
+        rows.append([pct(100 * share), f"{r_none:.1f}", f"{r:.1f}", f"{degree / hosts / r_none:.2f}",
+                     f"{degree / hosts / r:.2f}", signed(p1_change[(share, 0.3)], 0), signed(p1_change[(share, 0.4)], 0)])
+    write_table("permutation-saturation", ["$f$", "$r$, none", "$r$, bypass", "$L^*$, none", "$L^*$, bypass",
+                                           "Slowest 1\\%, 0.3", "Slowest 1\\%, 0.4"], rows, "lrrrrrr")
+
     # Throughput kept per pair, by the kind of pair.
     nodes, degree = int(runs[0].options["nodes"]), int(runs[0].options["degree"])
     large = flows[flows["class"] == "large"]
@@ -340,7 +362,8 @@ def permutation(pair_loads, checks):
     loads = sorted(per_pair["load"].unique())
     shades = dict(zip(loads, common.setting_colors(loads).values()))
     model_line = worst.xs(loads[-1], level="load")["model"]
-    axis.plot(model_line.index * 100, model_line * 100, color="#0b0b0b", linestyle="--", marker="x", label="Model (ECMP)")
+    axis.plot(model_line.index * 100, model_line * 100, color="#0b0b0b", linestyle="--", marker="x",
+              label="Checker (ECMP), same permutation")
     for load in loads:
         line = worst.xs(load, level="load")["ns3"]
         axis.plot(line.index * 100, line * 100, color=shades[load], marker="o", label=f"ns-3, load {load:g}")
@@ -352,7 +375,7 @@ def permutation(pair_loads, checks):
     for share in shares:
         s = worst.loc[(share, loads[-1])]
         rows.append([pct(100 * share), pct(100 * s.model, 0), pct(100 * s.ns3, 0)])
-    write_table("model-vs-ns3", ["$f$", "ECMP model", "ns-3"], rows, "lrr")
+    write_table("model-vs-ns3", ["$f$", "Checker (ECMP)", "ns-3"], rows, "lrr")
 
 
 # ---------------------------------------------------------------------------------------
@@ -421,6 +444,100 @@ def share_sweep():
                                   "Mean", "Slowest 1\\%"], rows, "rrccccrr", groups)
 
 
+# ---------------------------------------------------------------------------------------
+# Every uniform workload: 03-load-sweep, 07-share-sweep and 08 to 11
+
+
+def cutoff_label(cutoff):
+    return f"{cutoff // 1000_000}\\,MB" if cutoff >= 1000_000 else f"{cutoff // 1000}\\,KB"
+
+
+# Each sweep, the family it is plotted as, and how its scenarios are named in the table.
+WORKLOADS = [
+    ("03-load-sweep", "Two sizes", lambda r: "Default: 90\\% 10\\,KB"),
+    ("07-share-sweep", "Two sizes", lambda r: f"90\\% {float(r.options['smallBytes']) / 1000:.3g}\\,KB"),
+    ("08-small-fraction", "Two sizes", lambda r: f"{100 * float(r.options['smallFraction']):g}\\% 10\\,KB"),
+    ("09-small-size", "Two sizes", lambda r: f"90\\% {int(r.options['smallBytes']) // 1000}\\,KB"),
+    ("10-websearch", "WebSearch", lambda r: f"WebSearch, cutoff {cutoff_label(r.cutoff)}"),
+    ("11-hadoop", "Hadoop", lambda r: f"Hadoop, cutoff {cutoff_label(r.cutoff)}"),
+]
+FAMILY_MARKERS = {"Two sizes": "o", "WebSearch": "s", "Hadoop": "^"}
+
+
+def workload_rows():
+    """One record per workload scenario and load, for every uniform sweep: the measured f
+    and how the bypass changes small and large flows, each seed against its own baseline."""
+    records = []
+    for sweep, family, name in WORKLOADS:
+        if not available(sweep):
+            continue
+        runs = [r for r in sweep_runs(sweep) if r.load in (0.3, 0.5, 0.7)]
+        # 07 repeats 03's default share; keep only the shares it adds.
+        if sweep == "07-share-sweep":
+            runs = [r for r in runs if r.share > 0.1]
+        for scenario in sorted({r.scenario for r in runs}):
+            group = [r for r in runs if r.scenario == scenario]
+            flows = common.load_flows(group)
+            for load, at_load in flows.groupby("load"):
+                base = at_load[at_load["bypass"] == "none"]
+                share = base.loc[base["small"] == 1, "bytes"].sum() / base["bytes"].sum()
+                per_seed = common.timeout_table(at_load, ["seed", "bypass"])
+                pooled = common.timeout_table(at_load, ["bypass"])
+                goodput = common.goodput_table(at_load, ["seed", "bypass"])
+                change = {stat: (100 * (goodput[stat].unstack("bypass")["shortest"]
+                                        / goodput[stat].unstack("bypass")["none"] - 1)).mean() for stat in ["mean", "p1"]}
+                clean = per_seed["clean_p99"].unstack("bypass")
+                records.append({
+                    "sweep": sweep, "family": family, "name": name(group[0]), "load": load, "share": share,
+                    "timeouts_none": pooled.loc["none", "any_timeout_pct"],
+                    "timeouts_shortest": pooled.loc["shortest", "any_timeout_pct"],
+                    "clean_p99_change": (100 * (clean["shortest"] / clean["none"] - 1)).mean(),
+                    "mean_change": change["mean"], "p1_change": change["p1"],
+                    "largest_small": flows.loc[flows["small"] == 1, "bytes"].max()})
+    return pd.DataFrame(records)
+
+
+def workloads():
+    table = workload_rows()
+    if table.empty:
+        return
+    print(table.drop(columns=["family"]).round(3).to_string())
+    loads = sorted(table["load"].unique())
+    shades = dict(zip(loads, common.setting_colors(loads).values()))
+
+    figure, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.5))
+    panels = [(table["timeouts_shortest"] / table["timeouts_none"] * 100, "Small flows' timeouts\nvs no bypass (%)", 100),
+              (100 + table["clean_p99_change"], "Small flows' clean p99\nvs no bypass (%)", 100),
+              (table["mean_change"], "Large flows' mean goodput\nchange (%)", 0)]
+    for axis, (values, label, reference) in zip(axes, panels):
+        for (family, load), rows in table.groupby(["family", "load"]):
+            axis.scatter(rows["share"] * 100, values[rows.index], color=shades[load], marker=FAMILY_MARKERS[family],
+                         s=22, edgecolor="white", linewidth=0.4, zorder=3)
+        axis.axhline(reference, color="#b5b4ad", linewidth=1)
+        axis.set(xscale="log", xlabel="Small flows' share of bytes, f (%)", ylabel=label)
+        axis.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x:g}"))
+    axes[0].set_ylim(40, 105)
+    axes[1].set_ylim(40, 105)
+    handles = [plt.Line2D([], [], color="#52514e", marker=m, linestyle="", label=f) for f, m in FAMILY_MARKERS.items()]
+    handles += [plt.Line2D([], [], color=shades[l], marker="o", linestyle="", label=f"Load {l:g}") for l in loads]
+    figure.tight_layout(w_pad=1.2)
+    figure.legend(handles=handles, ncol=6, frameon=False, fontsize=7, loc="upper center", bbox_to_anchor=(0.5, 0.0))
+    save(figure, "uniform-workloads")
+
+    # Table at load 0.5, or the one load a scenario ran at.
+    rows = []
+    order = table.groupby(["sweep", "name"], sort=False)["share"].mean().reset_index().sort_values(["sweep", "share"])
+    for sweep, name in zip(order["sweep"], order["name"]):
+        group = table[(table["sweep"] == sweep) & (table["name"] == name)]
+        row = group[group["load"] == 0.5] if (group["load"] == 0.5).any() else group
+        for _, s in row.iterrows():
+            rows.append([name + ("" if s.load == 0.5 else f" (load {s.load:g})"), pct(100 * s.share, 2 if s.share < 0.01 else 1),
+                         f"{s.timeouts_none:.2f} $\\to$ {s.timeouts_shortest:.2f}", signed(s.clean_p99_change, 0),
+                         signed(s.mean_change), signed(s.p1_change)])
+    write_table("uniform-workloads", ["Workload", "$f$", "Timeouts (\\%)", "Clean p99", "Large: mean", "Slowest 1\\%"],
+                rows, "lrcrrr")
+
+
 def main():
     FIGURES.mkdir(parents=True, exist_ok=True)
     TABLES.mkdir(parents=True, exist_ok=True)
@@ -435,6 +552,7 @@ def main():
             permutation(pair_loads, checks)
     if available("07-share-sweep"):
         share_sweep()
+    workloads()
 
 
 if __name__ == "__main__":
