@@ -292,6 +292,36 @@ OversubscriptionSolver::SmallShare(uint32_t source,
     }
 }
 
+std::vector<double>
+OversubscriptionSolver::SprayAmounts(uint32_t source,
+                                     double amount,
+                                     const std::vector<double>& base) const
+{
+    std::vector<double> used(m_degree);
+    for (uint32_t k = 0; k < m_degree; ++k)
+    {
+        used[k] = base[source * m_degree + k];
+    }
+    auto sorted = used;
+    std::sort(sorted.begin(), sorted.end());
+    double level = 0;
+    double sum = 0;
+    for (uint32_t i = 0; i < m_degree; ++i)
+    {
+        sum += sorted[i];
+        level = (amount + sum) / (i + 1);
+        if (i + 1 == m_degree || level <= sorted[i + 1])
+        {
+            break;
+        }
+    }
+    for (auto& value : used)
+    {
+        value = std::max(0.0, level - value);
+    }
+    return used;
+}
+
 template <typename Visit>
 void
 OversubscriptionSolver::Spread(const PointingDag& dag, std::vector<double>& mass, Visit visit) const
@@ -320,27 +350,14 @@ OversubscriptionSolver::Ecmp(const std::vector<uint32_t>& matching,
     // bytes split evenly over the source's neighbors and then over pointing next
     // hops; bypassed bytes split evenly over the next hops one hop closer.
     const double demand = m_degree;
-    std::vector<double> load(static_cast<size_t>(m_nodes) * m_degree, 0.0);
+    const size_t links = static_cast<size_t>(m_nodes) * m_degree;
+    std::vector<double> load(links, 0.0);
+    std::vector<double> smallLoad(links, 0.0);
     std::vector<double> mass(m_nodes);
 
-    // Calls visit(link, amount, small) for every link that s's bytes cross.
-    const auto route = [&](uint32_t s, auto visit) {
+    const auto routeSmall = [&](uint32_t s, auto visit) {
         const auto t = matching[s];
         const double small = SmallShare(s, t, bypass) * demand;
-        const double large = demand - small;
-        if (large > 0)
-        {
-            std::fill(mass.begin(), mass.end(), 0.0);
-            const auto& neighbors = m_routing.GetGraph()[s];
-            for (uint32_t k = 0; k < neighbors.size(); ++k)
-            {
-                visit(s * m_degree + k, large / neighbors.size(), false);
-                mass[neighbors[k]] += large / neighbors.size();
-            }
-            Spread(m_dags[t], mass, [&](uint32_t link, double amount) {
-                visit(link, amount, false);
-            });
-        }
         if (small > 0)
         {
             std::fill(mass.begin(), mass.end(), 0.0);
@@ -351,6 +368,34 @@ OversubscriptionSolver::Ecmp(const std::vector<uint32_t>& matching,
         }
     };
 
+    // Calls visit(link, amount, small) for every link that s's bytes cross.
+    const auto route = [&](uint32_t s, auto visit) {
+        const auto t = matching[s];
+        const double large = demand - SmallShare(s, t, bypass) * demand;
+        if (large > 0)
+        {
+            std::fill(mass.begin(), mass.end(), 0.0);
+            const auto& neighbors = m_routing.GetGraph()[s];
+            const auto amounts = SprayAmounts(s, large, smallLoad);
+            for (uint32_t k = 0; k < neighbors.size(); ++k)
+            {
+                visit(s * m_degree + k, amounts[k], false);
+                mass[neighbors[k]] += amounts[k];
+            }
+            Spread(m_dags[t], mass, [&](uint32_t link, double amount) {
+                visit(link, amount, false);
+            });
+        }
+        routeSmall(s, visit);
+    };
+
+    if (bypass.loadAware)
+    {
+        for (uint32_t s = 0; s < m_nodes; ++s)
+        {
+            routeSmall(s, [&](uint32_t link, double amount, bool) { smallLoad[link] += amount; });
+        }
+    }
     for (uint32_t s = 0; s < m_nodes; ++s)
     {
         route(s, [&](uint32_t link, double amount, bool) { load[link] += amount; });

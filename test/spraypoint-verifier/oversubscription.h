@@ -22,6 +22,7 @@ struct Bypass
 {
     BypassMode mode{BypassMode::NONE};
     double share{0}; // f: the share of each bypassed pair's bytes in small flows
+    bool loadAware{false};
 };
 
 // One pair of a matching under ECMP splitting: the busiest link that its small
@@ -93,6 +94,9 @@ class OversubscriptionSolver
     uint32_t Link(uint32_t from, uint32_t to) const;
     // f for one pair: the share of its bytes that skip Spraypoint.
     double SmallShare(uint32_t source, uint32_t destination, const Bypass& bypass) const;
+    std::vector<double> SprayAmounts(uint32_t source,
+                                     double amount,
+                                     const std::vector<double>& base) const;
     // Splits mass at each node evenly over its arcs toward the destination, calling
     // visit(link, amount) for every arc that carries some.
     template <typename Visit>
