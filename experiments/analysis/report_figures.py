@@ -4,7 +4,9 @@
 
 Figures go to report/figures/ as PDF, and tables to report/tables/ as LaTeX
 tabular fragments that the report \\inputs.  Both are committed, since the results are
-not.  The batches are pinned below, so the report always shows the same runs; a figure
+not.  Some tables are not \\input but hold the numbers the report's text quotes:
+bypass-distances, model-vs-ns3, permutation-large, permutation-timeouts and uniform-share.
+The batches are pinned below, so the report always shows the same runs; a figure
 whose batch is not pinned or missing is skipped with a warning, so the rest still regenerate.
 """
 
@@ -24,14 +26,13 @@ import common  # noqa: E402
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
-REMOTE = common.RESULTS_ROOT / "remote"
 # The batch each sweep's figures come from, such as
-#     "03-load-sweep": REMOTE / "2026-11-20_120000_abc1234",
-# so the report always shows the same runs.  Pin each sweep once its rerun finishes.
-# 2026-11-23_merged holds 01-07 from 2026-11-20_150340_453fe48 and 08-11 from
-# 2026-11-14_105332_5770a94-yusong; its SOURCES.md says why the two can be mixed.
-MERGED = REMOTE / "2026-11-23_merged"
-BATCHES = {sweep: MERGED for sweep in [
+#     "03-load-sweep": common.RESULTS_ROOT / "remote" / "2026-11-20_120000_abc1234",
+# so the report always shows the same runs.  The report's data lives in results/final/,
+# apart from working batches: 01-07 from remote/2026-11-20_150340_453fe48 and 08-11 from
+# remote/2026-11-14_105332_5770a94-yusong; its SOURCES.md says why the two can be mixed.
+FINAL = common.RESULTS_ROOT / "final"
+BATCHES = {sweep: FINAL for sweep in [
     "03-load-sweep", "04-oversubscription", "05-bypass-model", "06-permutation", "07-share-sweep",
     "08-small-fraction", "09-small-size", "10-websearch", "11-hadoop"]}
 REPORT = common.ROOT / "report"
@@ -112,22 +113,6 @@ def load_sweep():
     runs = sweep_runs("03-load-sweep")
     flows = common.load_flows(runs)
 
-    # Path lengths of small flows, measured in ns-3 at load 0.5.
-    paths = common.path_table([r for r in runs if r.load == 0.5])
-    paths = paths[paths["class"].isin(SMALL) & paths["hops"].between(1, 5)]
-    paths = paths.groupby(["class", "bypass", "hops"])["fraction"].mean()
-    figure, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.3), sharey=True)
-    for axis, flow_class in zip(axes, SMALL):
-        for i, mode in enumerate(MODES):
-            data = paths.xs((flow_class, mode), level=["class", "bypass"]).reindex(range(1, 6), fill_value=0)
-            axis.bar(data.index + (i - 0.5) * 0.36, data * 100, width=0.36, color=common.MODE_COLORS[mode],
-                     label=common.MODE_NAMES[mode])
-        axis.set(title=SHORT_CLASS[flow_class], xlabel="Fabric hops", xticks=range(1, 6))
-        axis.grid(axis="x", visible=False)
-    axes[0].set_ylabel("Share of packets (%)")
-    axes[1].legend()
-    save(figure, "path-lengths")
-
     # Median and timeouts against load.
     medians = common.fct_table(flows, ["class", "load", "bypass"])["p50"]
     timeouts = common.timeout_table(flows, ["class", "load", "bypass"])
@@ -172,17 +157,6 @@ def oversubscription(flows_four, runs_four):
     common.select("04-oversubscription", BATCHES["04-oversubscription"])
     links = pd.concat([common.load_links(runs_four), common.load_links(runs)], ignore_index=True)
     timeouts = common.timeout_table(flows, ["class", "hosts", "bypass"])["any_timeout_pct"]
-
-    figure, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.4), sharey=True)
-    for axis, flow_class in zip(axes, SMALL):
-        for mode in MODES:
-            data = timeouts.xs((flow_class, mode), level=["class", "bypass"])
-            mode_line(axis, data.index, data, mode)
-        axis.set(title=SHORT_CLASS[flow_class], xlabel="Hosts per router (load 0.5)", xticks=[4, 6, 8])
-    axes[0].set_ylim(bottom=0)
-    axes[0].set_ylabel("Flows with a timeout (%)")
-    axes[0].legend()
-    save(figure, "uniform-hosts")
 
     goodput = common.goodput_table(flows, ["hosts", "bypass"])["mean"].unstack("bypass")
     utilization = common.link_table(links, ["hosts", "bypass"])["mean_utilization"].unstack("bypass")
@@ -402,33 +376,6 @@ def share_sweep():
     large_timeouts = (100 * (large["fct_us"] > 9000)).groupby([large["load"], large["share"], large["bypass"]]).mean()
     loads = sorted(flows["load"].unique())
     shares = sorted(flows["share"].unique())
-
-    figure, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.5))
-    for load, shade in zip(loads, common.setting_colors(loads).values()):
-        for axis, flow_class in zip(axes[:2], SMALL):
-            for mode, style_ in [("none", ":"), ("shortest", "-")]:
-                data = timeouts.xs((flow_class, load, mode), level=["class", "load", "bypass"])
-                axis.plot(data.index * 100, data, color=shade, linestyle=style_, marker="o",
-                          label=f"Load {load:g}, {common.MODE_NAMES[mode].lower()}")
-        for stat, style_, marker in [("mean", "-", "o"), ("p1", "--", "s")]:
-            data = change[stat].xs(load, level="load")
-            axes[2].plot(data.index * 100, data, color=shade, linestyle=style_, marker=marker,
-                         label=f"Load {load:g}, {'mean' if stat == 'mean' else 'slowest 1%'}")
-    top = max(axis.get_ylim()[1] for axis in axes[:2])
-    for axis, flow_class in zip(axes[:2], SMALL):
-        axis.set(title=SHORT_CLASS[flow_class], xlabel="f (%)", ylim=(0, top))
-    axes[0].set_ylabel("Flows with a timeout (%)")
-    axes[1].tick_params(labelleft=False)
-    axes[2].axhline(0, color="#b5b4ad", linewidth=1)
-    axes[2].set(title="Large flows' goodput", xlabel="f (%)", ylabel="Change vs no bypass (%)")
-    figure.tight_layout(w_pad=1.5)
-    # One legend under the two timeout panels, one under the goodput panel.
-    left, right = axes[0].get_position(), axes[1].get_position()
-    for anchor, axis, columns in [((left.x0 + right.x1) / 2, axes[0], 2), (axes[2].get_position().x0 + axes[2].get_position().width / 2, axes[2], 1)]:
-        handles, labels = axis.get_legend_handles_labels()
-        figure.legend(handles, labels, ncol=columns, frameon=False, fontsize=7,
-                      loc="upper center", bbox_to_anchor=(anchor, 0.0))
-    save(figure, "uniform-share")
 
     rows, groups = [], []
     for load in loads:
