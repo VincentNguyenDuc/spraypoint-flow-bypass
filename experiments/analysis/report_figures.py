@@ -6,7 +6,7 @@ Figures go to report/figures/ as PDF, and tables to report/tables/ as LaTeX
 tabular fragments that the report \\inputs.  Both are committed, since the results are
 not.  Some tables are not \\input but hold the numbers the report's text quotes:
 bypass-distances, model-throughput, model-vs-ns3, permutation-large, permutation-timeouts,
-uniform-drops, uniform-share and uniform-workloads.
+uniform-drops and uniform-workloads.
 The batches are pinned below, so the report always shows the same runs; a figure
 whose batch is not pinned or missing is skipped with a warning, so the rest still regenerate.
 """
@@ -33,8 +33,8 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 # remote/2026-11-14_105332_5770a94-yusong; its SOURCES.md says why the two can be mixed.
 FINAL = common.RESULTS_ROOT / "final"
 BATCHES = {sweep: FINAL for sweep in [
-    "03-load-sweep", "05-bypass-model", "06-permutation", "07-share-sweep",
-    "08-small-fraction", "09-small-size", "10-websearch", "11-hadoop"]}
+    "03-load-sweep", "05-bypass-model", "06-permutation",
+    "09-small-size", "10-websearch", "11-hadoop"]}
 REPORT = common.ROOT / "report"
 FIGURES = REPORT / "figures"
 TABLES = REPORT / "tables"
@@ -382,46 +382,7 @@ def permutation(pair_loads, checks):
 
 
 # ---------------------------------------------------------------------------------------
-# 07-share-sweep: f under uniform traffic
-
-
-def share_sweep():
-    runs = sweep_runs("07-share-sweep")
-    complete = {(r.share, r.load, r.seed) for r in runs if r.bypass == "none"} & {
-        (r.share, r.load, r.seed) for r in runs if r.bypass == "shortest"}
-    runs = [r for r in runs if (r.share, r.load, r.seed) in complete]
-    if not runs:
-        print("warning: 07-share-sweep has no complete runs yet; skipping", file=sys.stderr)
-        return
-    flows = common.load_flows(runs)
-    links = common.load_links(runs)
-    timeouts = common.timeout_table(flows, ["class", "load", "share", "bypass"])["any_timeout_pct"]
-    goodput = common.goodput_table(flows, ["load", "share", "seed", "bypass"])
-    # Change in each large-flow statistic, per seed (same flows in both modes), then averaged.
-    change = {stat: (100 * (goodput[stat].unstack("bypass")["shortest"] / goodput[stat].unstack("bypass")["none"] - 1))
-              .groupby(["load", "share"]).mean() for stat in ["mean", "p1"]}
-    utilization = common.link_table(links, ["load", "share", "bypass"])["mean_utilization"].unstack("bypass")
-    large = flows[flows["class"] == "large"]
-    large_timeouts = (100 * (large["fct_us"] > 9000)).groupby([large["load"], large["share"], large["bypass"]]).mean()
-    loads = sorted(flows["load"].unique())
-    shares = sorted(flows["share"].unique())
-
-    rows, groups = [], []
-    for load in loads:
-        groups.append(len(rows))
-        for share in shares:
-            rows.append([f"{load:g}", pct(100 * share),
-                         *[f"{timeouts[(c, load, share, 'none')]:.2f} $\\to$ {timeouts[(c, load, share, 'shortest')]:.2f}"
-                           for c in SMALL],
-                         f"{large_timeouts[(load, share, 'none')]:.2f} $\\to$ {large_timeouts[(load, share, 'shortest')]:.2f}",
-                         f"{utilization.loc[(load, share), 'none']:.2f} $\\to$ {utilization.loc[(load, share), 'shortest']:.2f}",
-                         signed(change["mean"][(load, share)]), signed(change["p1"][(load, share)])])
-    write_table("uniform-share", ["Load", "$f$", "Neighbors", "Other pairs", "Large", "Util.",
-                                  "Mean", "Slowest 1\\%"], rows, "rrccccrr", groups)
-
-
-# ---------------------------------------------------------------------------------------
-# Every uniform workload: 03-load-sweep, 07-share-sweep and 08 to 11
+# Every uniform workload: 03-load-sweep and 09 to 11
 
 
 def cutoff_label(cutoff):
@@ -431,8 +392,6 @@ def cutoff_label(cutoff):
 # Each sweep, the family it is plotted as, and how its scenarios are named in the table.
 WORKLOADS = [
     ("03-load-sweep", "Two sizes", lambda r: "Default: 90\\% 10\\,KB"),
-    ("07-share-sweep", "Two sizes", lambda r: f"90\\% {float(r.options['smallBytes']) / 1000:.3g}\\,KB"),
-    ("08-small-fraction", "Two sizes", lambda r: f"{100 * float(r.options['smallFraction']):g}\\% 10\\,KB"),
     ("09-small-size", "Two sizes", lambda r: f"90\\% {int(r.options['smallBytes']) // 1000}\\,KB"),
     ("10-websearch", "WebSearch", lambda r: f"WebSearch, cutoff {cutoff_label(r.cutoff)}"),
     ("11-hadoop", "Hadoop", lambda r: f"Hadoop, cutoff {cutoff_label(r.cutoff)}"),
@@ -459,9 +418,6 @@ def workload_rows():
         if not available(sweep):
             continue
         runs = [r for r in sweep_runs(sweep) if r.load in (0.3, 0.5, 0.7)]
-        # 07 repeats 03's default share; keep only the shares it adds.
-        if sweep == "07-share-sweep":
-            runs = [r for r in runs if r.share > 0.1]
         for scenario in sorted({r.scenario for r in runs}):
             group = [r for r in runs if r.scenario == scenario]
             flows = common.load_flows(group)
@@ -497,10 +453,7 @@ def workloads():
     table["lower_clean_p99"] = -table["clean_p99_change"]
 
     # One row per workload, under a header for its family, each family in order of f.
-    # 99% small flows ran at load 0.3 only (08-small-fraction-settings.sh), so the report
-    # leaves it out; the table below keeps it.
-    shown = table[table["name"] != "99\\% 10\\,KB"]
-    scenarios = shown.groupby(["family", "sweep", "name"], sort=False)["share"].mean().reset_index()
+    scenarios = table.groupby(["family", "sweep", "name"], sort=False)["share"].mean().reset_index()
     rows, labels, headers = [], [], []
     for family, header in FAMILY_HEADERS.items():
         headers.append(len(labels))
@@ -517,7 +470,7 @@ def workloads():
     for axis, (column, title) in zip(axes, panels):
         axis.axvline(0, color=common.AXIS_COLOR, linewidth=0.8, zorder=1)
         for y, sweep, name in rows:
-            at = shown[(shown["sweep"] == sweep) & (shown["name"] == name)].sort_values("load")
+            at = table[(table["sweep"] == sweep) & (table["name"] == name)].sort_values("load")
             axis.plot(at[column], [y] * len(at), color=common.GRID_COLOR, linewidth=2.5, zorder=2)
             for _, r in at.iterrows():
                 axis.plot(r[column], y, marker="o", markersize=5.5, color=shades[r.load], linestyle="", zorder=3)
@@ -559,8 +512,6 @@ def main():
         pair_loads, checks = model_checks()
         if available("06-permutation"):
             permutation(pair_loads, checks)
-    if available("07-share-sweep"):
-        share_sweep()
     workloads()
 
 

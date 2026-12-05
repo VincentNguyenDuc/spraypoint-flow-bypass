@@ -56,13 +56,11 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 | `03-load-sweep` | H1, H3, and H2 with the default workload | uniform | load 0.1–0.9 | 561–563 | |
 | `05-bypass-model` | the models of Section 4.1, at flow level without packets | permutation | small byte share f 0–30%, at 256 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 16 and 64 |
 | `06-permutation` | H2 in the worst case, and the models against ns-3 | router permutation | f 8.3, 20, 30%; load 0.1–0.4 | 561–563 | f set by 10, 27.8 or 47.6 KB small flows; every router sends to one partner |
-| `07-share-sweep` | H2 with more bytes in small flows | uniform | f 8.3, 20, 30%; load 0.5, 0.7 | 561–563 | the same small-flow sizes as `06` |
-| `08-small-fraction` | H2 with more of the flows small | uniform | 95% or 99% small flows (f 16%, 50%); load 0.3–0.7 | 561–563 | 99% runs at load 0.3 only: about 10 GB per run there, more at higher loads |
 | `09-small-size` | H2 with larger small flows | uniform | 50 or 100 KB small flows (f 31%, 47%); load 0.3–0.7 | 561–563 | a flow counts as small up to its small size |
 | `10-websearch` | H2 on a published workload | uniform | small-flow cutoff 10 KB, 100 KB, 1 MB; load 0.3–0.7 | 561–563 | WebSearch flow sizes |
 | `11-hadoop` | H2 on a published workload | uniform | the same cutoffs; load 0.3–0.7 | 561–563 | Hadoop flow sizes |
 
-Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 03–07 from batch `remote/2026-11-20_150340_453fe48` with Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`; its `SOURCES.md` explains why the two can be mixed. It also holds runs of experiments the report no longer uses (01, 02 and 04), whose scripts have been removed. Since results are not committed, regenerating the figures needs that folder.
+Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 03–07 from batch `remote/2026-11-20_150340_453fe48` with Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`; its `SOURCES.md` explains why the two can be mixed. It also holds runs of experiments the report no longer uses (01, 02, 04, 07 and 08), whose scripts have been removed. Since results are not committed, regenerating the figures needs that folder.
 
 ## Workflow
 
@@ -78,10 +76,6 @@ JOBS=6 experiments/03-load-sweep-bypass.sh     # same flows as the baseline, wit
 JOBS=1 experiments/05-bypass-model.sh           # flow-level model check; each run uses every core
 JOBS=6 experiments/06-permutation-baseline.sh  # permutation traffic around saturation
 JOBS=6 experiments/06-permutation-bypass.sh
-JOBS=4 experiments/07-share-sweep-baseline.sh  # small flows' share of bytes, uniform traffic
-JOBS=4 experiments/07-share-sweep-bypass.sh
-JOBS=2 experiments/08-small-fraction-baseline.sh  # more small flows; up to 10 GB per run
-JOBS=2 experiments/08-small-fraction-bypass.sh
 JOBS=4 experiments/09-small-size-baseline.sh   # larger small flows
 JOBS=4 experiments/09-small-size-bypass.sh
 JOBS=6 experiments/10-websearch-baseline.sh    # published flow-size distributions

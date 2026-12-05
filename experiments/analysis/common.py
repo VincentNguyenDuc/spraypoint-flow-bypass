@@ -22,14 +22,12 @@ BASELINE_EXPERIMENT = f"{SWEEP}-baseline"
 BYPASS_EXPERIMENT = f"{SWEEP}-bypass"
 
 # What varies between a sweep's runs besides the seed and the bypass mode.  Most sweeps
-# vary the offered load.  06-permutation and 07-share-sweep vary both the small flows'
-# share of bytes and the load, under permutation and uniform traffic, as do
-# 08-small-fraction and 09-small-size with more or larger small flows.  10-websearch and
+# vary the offered load.  06-permutation varies both the small flows' share of bytes and
+# the load under permutation traffic, as does 09-small-size under uniform traffic, with
+# larger small flows.  10-websearch and
 # 11-hadoop vary the small-flow cutoff on a published flow-size distribution, and the load.
 _SWEEP_SETTINGS = {
     "06-permutation": ["share", "load"],
-    "07-share-sweep": ["share", "load"],
-    "08-small-fraction": ["share", "load"],
     "09-small-size": ["share", "load"],
     "10-websearch": ["cutoff", "load"],
     "11-hadoop": ["cutoff", "load"],

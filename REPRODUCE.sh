@@ -37,12 +37,6 @@ BIG_JOBS=$((${JOBS:-1} < 4 ? ${JOBS:-1} : 4))
 JOBS=1 experiments/05-bypass-model.sh
 experiments/06-permutation-baseline.sh
 experiments/06-permutation-bypass.sh
-JOBS=$BIG_JOBS experiments/07-share-sweep-baseline.sh
-JOBS=$BIG_JOBS experiments/07-share-sweep-bypass.sh
-# Runs with many small flows need up to 10 GB each, so at most 2 run at once.
-HUGE_JOBS=$((${JOBS:-1} < 2 ? ${JOBS:-1} : 2))
-JOBS=$HUGE_JOBS experiments/08-small-fraction-baseline.sh
-JOBS=$HUGE_JOBS experiments/08-small-fraction-bypass.sh
 JOBS=$BIG_JOBS experiments/09-small-size-baseline.sh
 JOBS=$BIG_JOBS experiments/09-small-size-bypass.sh
 experiments/10-websearch-baseline.sh

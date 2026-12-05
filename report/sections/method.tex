@@ -12,7 +12,7 @@
     Does the gain hold as the fabric fills? & H1 & Uniform
     & 0.1--0.9 & 8.3\% & --- \\
     Does bypassing more bytes cost anything? & H2 & Uniform
-    & 0.3--0.7 & 8.3--47\% & 10--100\,KB small flows; 95\% of flows small \\
+    & 0.3--0.7 & 8.3, 31, 47\% & 50 and 100\,KB small flows \\
     Does that hold with published flow sizes? & H2 & Uniform
     & 0.3--0.7 & 0.04--32\% & WebSearch, Hadoop; small up to 10\,KB--1\,MB \\
     Where is the crossover in the worst case? & H2 & Permutation
@@ -78,9 +78,7 @@ of the traffic the bypass carries ($f$), and how concentrated the
 traffic is.
 Each experiment varies one or two of them to answer one question
 (\autoref{tab:sweeps}).
-We raise $f$ two ways, with larger small flows or with more of them,
-and under uniform traffic we include the permutation's three values
-of $f$, so the two patterns can be compared at the same $f$.
+We raise $f$ by making the small flows larger.
 Each setting runs on 3 topology seeds, with and without the bypass on
 the same flows, so each flow can be compared with itself.
 

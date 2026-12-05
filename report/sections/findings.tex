@@ -26,7 +26,7 @@ We report the two separately.
   \centering
   \small
   \input{tables/uniform-h1}
-  \caption{Small flows under uniform traffic at load 0.5
+  \caption{Small flows under uniform traffic at load 0.5,
     averaged over 3 seeds.
   Hops are fabric hops per packet.}
   \label{tab:uniform-h1}
@@ -94,7 +94,7 @@ Under uniform traffic large flows get \emph{faster} with the bypass,
 and more so the more bytes it moves: their mean goodput rises 2.0\%
 with the default workload at load 0.5.
 Shorter paths mean the same bytes occupy fewer links (mean fabric
-utilization falls from 0.46 to 0.41 at $f$ = 30\%), and each pair's
+utilization falls from 0.46 to 0.41 at $f$ = 31\%), and each pair's
 small flows are a trickle, so concentrating them on shortest paths
 creates no hotspot; it only frees capacity.
 
@@ -102,8 +102,7 @@ creates no hotspot; it only frees capacity.
   \centering
   \includegraphics[width=\textwidth]{uniform-workloads}
   \caption{The bypass under every uniform workload.
-    Each row is one workload, and its dots are loads 0.3, 0.5 and 0.7
-    (27.8 and 47.6\,KB small flows ran at 0.5 and 0.7 only).
+    Each row is one workload, and its dots are loads 0.3, 0.5 and 0.7.
     Each panel is the improvement with the bypass over the same flows
     without it, as a relative change, so better is to the right in
     all three: the drop in the share of small flows that wait for a
@@ -118,8 +117,8 @@ creates no hotspot; it only frees capacity.
 \end{figure*}
 
 \paragraph{More bytes in small flows, and published workloads.}
-Raising $f$ to as much as 47\%, by making small flows larger or more
-numerous, changes neither the latency gain nor the absence of cost
+Raising $f$ to 31\% and 47\%, with 50 and 100\,KB small flows,
+changes neither the latency gain nor the absence of cost
 (\autoref{fig:uniform-workloads}): small flows' timeouts fall by a
 quarter to two fifths and their clean p99 by 10--15\%, and large
 flows' mean goodput rises in step with $f$, by up to 17.6\%.
@@ -131,7 +130,7 @@ Their slowest 1\% moves by $-6$\% to $+27$\% with no consistent sign,
 since a few multi-megabyte flows decide it.
 Across every uniform setting, comparing each class of small flows in
 each setting and seed with its own baseline, the bypass lowered the
-timeout rate in 211 of 228 comparisons, the exceptions being where
+timeout rate in 157 of 174 comparisons, the exceptions being where
 timeouts are rare (load 0.1, and 100\,KB small flows at load 0.3) or
 small flows few (WebSearch), and the clean p99 in every comparison
 outside WebSearch.
