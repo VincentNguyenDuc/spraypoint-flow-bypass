@@ -43,6 +43,9 @@ experiments/10-websearch-baseline.sh
 experiments/10-websearch-bypass.sh
 JOBS=$BIG_JOBS experiments/11-hadoop-baseline.sh
 JOBS=$BIG_JOBS experiments/11-hadoop-bypass.sh
+JOBS=$BIG_JOBS experiments/12-small-size-extended-baseline.sh
+JOBS=$BIG_JOBS experiments/12-small-size-extended-bypass.sh
+JOBS=$BIG_JOBS experiments/13-all-bypassed-bypass.sh
 
 if [ ! -x experiments/analysis/.venv/bin/python ]; then
     python3 -m venv experiments/analysis/.venv

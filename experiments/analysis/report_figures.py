@@ -34,7 +34,12 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 FINAL = common.RESULTS_ROOT / "final"
 BATCHES = {sweep: FINAL for sweep in [
     "03-load-sweep", "05-bypass-model", "06-permutation",
-    "09-small-size", "10-websearch", "11-hadoop"]}
+    "09-small-size", "10-websearch", "11-hadoop", "12-small-size-extended", "13-all-bypassed"]}
+# 13-all-bypassed sends every flow on shortest paths, and has no baseline of its own: its
+# flows are 03-load-sweep's, so that sweep's baseline runs are its baseline.
+ALL_BYPASSED = "13-all-bypassed"
+# Every run uses the simulator's default minimum RTO.
+MIN_RTO_US = 1000
 REPORT = common.ROOT / "report"
 FIGURES = REPORT / "figures"
 TABLES = REPORT / "tables"
@@ -54,7 +59,7 @@ def available(sweep):
     if sweep not in BATCHES:
         print(f"warning: no batch pinned for {sweep}; skipping its figures and tables", file=sys.stderr)
         return False
-    path = BATCHES[sweep] / (sweep if sweep == "05-bypass-model" else f"{sweep}-baseline")
+    path = BATCHES[sweep] / (sweep if sweep == "05-bypass-model" else f"{sweep}-bypass")
     if not path.is_dir():
         print(f"warning: no {sweep} results at {path}; skipping its figures and tables", file=sys.stderr)
         return False
@@ -400,6 +405,8 @@ def cutoff_label(cutoff):
 WORKLOADS = [
     ("03-load-sweep", "Two sizes", lambda r: "Default: 90\\% 10\\,KB"),
     ("09-small-size", "Two sizes", lambda r: f"90\\% {int(r.options['smallBytes']) // 1000}\\,KB"),
+    ("12-small-size-extended", "Two sizes", lambda r: f"90\\% {int(r.options['smallBytes']) // 1000}\\,KB"),
+    (ALL_BYPASSED, "Two sizes", lambda r: "Default, all flows bypassed"),
     ("10-websearch", "WebSearch", lambda r: f"WebSearch, cutoff {cutoff_label(r.cutoff)}"),
     ("11-hadoop", "Hadoop", lambda r: f"Hadoop, cutoff {cutoff_label(r.cutoff)}"),
 ]
@@ -417,6 +424,20 @@ def workload_label(family, name):
     return text.replace("% ", "% of flows ", 1) if family == "Two sizes" else text
 
 
+def by_size(flows):
+    """Flows reclassified by size, for runs that bypass every flow: the 10 KB flows are
+    small and the 1 MB flows large, with classes and timeouts recomputed to match."""
+    flows = flows.copy()
+    flows["small"] = (flows["bytes"] <= 10_000).astype(int)
+    flows["class"] = np.select(
+        [(flows["small"] == 1) & (flows["adjacent"] == 1), flows["small"] == 1],
+        ["small_adjacent", "small_other"],
+        "large",
+    )
+    flows["timeout"] = common._timeouts(flows, MIN_RTO_US)
+    return flows
+
+
 def workload_rows():
     """One record per workload scenario and load, for every uniform sweep: the measured f
     and how the bypass changes small and large flows, each seed against its own baseline."""
@@ -424,13 +445,24 @@ def workload_rows():
     for sweep, family, name in WORKLOADS:
         if not available(sweep):
             continue
-        runs = [r for r in sweep_runs(sweep) if r.load in (0.3, 0.5, 0.7)]
+        if sweep == ALL_BYPASSED:
+            common.select("03-load-sweep", BATCHES["03-load-sweep"])
+            baselines = common.load_runs(common.BASELINE_EXPERIMENT)
+            common.select(sweep, BATCHES[sweep])
+            runs = baselines + common.load_runs(common.BYPASS_EXPERIMENT)
+        else:
+            runs = sweep_runs(sweep)
+        runs = [r for r in runs if r.load in (0.3, 0.5, 0.7)]
         for scenario in sorted({r.scenario for r in runs}):
             group = [r for r in runs if r.scenario == scenario]
             flows = common.load_flows(group)
+            if sweep == ALL_BYPASSED:
+                # Every flow was bypassed, so classify by size instead: the 10 KB flows are
+                # the small flows and the 1 MB flows the large ones, in both modes alike.
+                flows = by_size(flows)
             for load, at_load in flows.groupby("load"):
                 base = at_load[at_load["bypass"] == "none"]
-                share = base.loc[base["small"] == 1, "bytes"].sum() / base["bytes"].sum()
+                share = 1.0 if sweep == ALL_BYPASSED else base.loc[base["small"] == 1, "bytes"].sum() / base["bytes"].sum()
                 per_seed = common.timeout_table(at_load, ["seed", "bypass"])
                 pooled = common.timeout_table(at_load, ["bypass"])
                 goodput = common.goodput_table(at_load, ["seed", "bypass"])
