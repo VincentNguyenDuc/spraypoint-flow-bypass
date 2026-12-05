@@ -7,7 +7,7 @@ The repository has four programs:
 - **Verifier** (`spraypoint-verifier`): checks that the Spraypoint logic is correct, against the paper.
 - **Model check** (`bypass-model`): checks the bypass's models on the same routing tables, without simulating packets: path lengths, shortest-path counts, and worst-case throughput as the small flows' share of bytes grows.
 - **TCP experiment** (`tcp-experiment`): an ns-3 simulation measuring flow completion times under default Spraypoint.
-- **TCP bypass** (`tcp-bypass`): the same simulation with the small-flow bypass on shortest paths between all routers (`--bypass=shortest`). It also supports `--bypass=adjacent`, the direct link between neighboring routers only, which the report sets aside (Section 5.2) and the experiments no longer run.
+- **TCP bypass** (`tcp-bypass`): the same simulation with the small-flow bypass on shortest paths between all routers (`--bypass=shortest`). It also supports `--bypass=adjacent`, the direct link between neighboring routers only, which the report sets aside (Section 5.1) and the experiments no longer run.
 
 **Start with the report, [report/report.pdf](report/report.pdf)**: it explains the project from the beginning and the models. Rebuild it with `latexmk` in `report/`.
 
@@ -54,7 +54,7 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 | Experiment | What it tests | Traffic | What varies | Seeds | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `03-load-sweep` | H1, H3, and H2 with the default workload | uniform | load 0.1–0.9 | 561–563 | |
-| `05-bypass-model` | the models of Section 4.1, at flow level without packets | permutation | small byte share f 0–30%, at 256 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 16 and 64 |
+| `05-bypass-model` | the models of Section 4.2, at flow level without packets | permutation | small byte share F 0–30%, at 256 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 16 and 64 |
 | `06-permutation` | H2 in the worst case, and the models against ns-3 | router permutation | f 8.3, 20, 30%; load 0.1–0.4 | 561–563 | f set by 10, 27.8 or 47.6 KB small flows; every router sends to one partner |
 | `09-small-size` | H2 with larger small flows | uniform | 50 or 100 KB small flows (f 31%, 47%); load 0.3–0.7 | 561–563 | a flow counts as small up to its small size |
 | `10-websearch` | H2 on a published workload | uniform | small-flow cutoff 10 KB, 100 KB, 1 MB; load 0.3–0.7 | 561–563 | WebSearch flow sizes |

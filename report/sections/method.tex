@@ -31,9 +31,7 @@
   \label{tab:sweeps}
 \end{table*}
 
-We implemented Spraypoint once and use it in three tools, after
-first checking it against the paper's routing rules, path lengths,
-edge-disjoint paths and oversubscription, at both scales.
+We implemented Spraypoint and use it as the foundation for three parts:
 A packet-level \textbf{ns-3 simulation}~\cite{ns3} measures latency
 and throughput with real queues and TCP.
 A \textbf{flow-level checker} computes path lengths, path counts and
@@ -41,6 +39,9 @@ worst-case throughput directly from the routing tables, without
 packets, at both our scale and the paper's.
 The paper's \textbf{analytical models}, extended to the bypass, say
 what to expect and why.
+
+\subsection{Experimental setup}
+\label{sec:experiments}
 
 \paragraph{Simulated network.}
 The simulated fabric has $n = 256$ routers of degree $d = 16$, each
@@ -51,7 +52,7 @@ its share of neighboring router pairs (6\%), but not its number of
 shortest paths per pair (\secref{sec:models}).
 Links run at 100\,Gbps with 500\,ns of propagation delay.
 Router queues hold 100 packets and host queues 1{,}000, and both drop
-packets when full, with no ECN.
+packets when full.
 TCP uses a 1\,ms minimum retransmission timeout (RTO) and a 10\,ms
 connection timeout, and every flow opens its own connection.
 
@@ -59,23 +60,16 @@ connection timeout, and every flow opens its own connection.
 Flows start at random times (a Poisson process) over 4\,ms.
 The \emph{offered load} is the share of each host's link capacity
 that its flows ask for.
-By default, 90\% of flows are small (10\,KB) and 10\% are large
-(1\,MB), so small flows are most of the flows but only $F = 8.3\%$ of
-the bytes.
-This share of bytes, $F$, is what sets the bypass's cost.
 We use two traffic patterns.
 Under \emph{uniform} traffic, each flow goes between two random hosts:
 the realistic case.
 Under a \emph{permutation}, each router's hosts send only to one other
-router's hosts: the worst case for throughput~\cite{namyar}, and the
-case the models describe.
-The simulation uses the same permutation as the flow-level checker,
-so the two can be compared pair by pair.
+router's hosts: the worst case for throughput~\cite{namyar}.
 
 \paragraph{Experiments.}
-The hypotheses turn on three things: how busy the fabric is, how much
-of the traffic the bypass carries ($F$), and how concentrated the
-traffic is.
+Whether the hypotheses hold depends on three things: how busy the
+fabric is, how much of the traffic the bypass carries ($F$, the small
+flows' share of bytes), and how concentrated the traffic is.
 Each experiment varies one or two of them to answer one question
 (\autoref{tab:sweeps}).
 We raise $F$ by making the small flows larger.
@@ -97,16 +91,17 @@ without it, and its minimum over pairs, the \textbf{worst pair}.
 
 \paragraph{The flow-level checker.}
 \label{sec:checker}
-The checker builds the same topology and Spraypoint tables as
-the simulator and computes, for every pair, the shortest distance and
-$c$, the number of edge-disjoint shortest paths.
-For 10 random permutations for each of 3 seeds, at both scales and
-each $F$, it computes oversubscription two ways: under \textbf{ECMP},
-splitting each pair's traffic evenly at every hop, as hashing
-switches do with many flows; and under the \textbf{best split}, the
-paper's multi-commodity flow LP, solved with the Garg--K\"onemann
-algorithm~\cite{gargkonemann} and extended so that each pair's
-bypassed bytes may only use its shortest paths.
+The checker works with rates instead of packets.
+It builds the same topology and Spraypoint tables as the simulator, at
+our scale and the paper's, and finds for every router pair its shortest
+distance and $c$, its number of edge-disjoint shortest paths.
+It then sends a permutation as steady rates and finds the busiest link,
+which gives the oversubscription, in two ways: under \textbf{ECMP}, each
+switch splits traffic evenly over its next hops, as hashing switches do;
+under the \textbf{best split}, the paper's LP picks the split, with
+bypassed bytes kept on shortest paths (solved with
+Garg--K\"onemann~\cite{gargkonemann}).
+It does this for 10 permutations on each of 3 seeds, for each $F$.
 
 \subsection{Models}
 \label{sec:models}
