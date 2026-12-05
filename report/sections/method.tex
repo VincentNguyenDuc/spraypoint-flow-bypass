@@ -7,7 +7,7 @@
   \setlength{\tabcolsep}{4pt}
   \begin{tabular}{@{}llllll@{}}
     \toprule
-    Question & Tests & Traffic & Load & $f$ & Details \\
+    Question & Tests & Traffic & Load & $F$ & Details \\
     \midrule
     Does the gain hold as the fabric fills? & H1 & Uniform
     & 0.1--0.9 & 8.3\% & --- \\
@@ -25,7 +25,7 @@
     All are packet-level simulations except the last, which runs at
     flow level.
     Unless noted, 4 hosts per router, 90\% of flows small (10\,KB) and
-    the rest 1\,MB, so $f$ = 8.3\%.
+    the rest 1\,MB, so $F$ = 8.3\%.
     The published flow sizes are WebSearch~\cite{dctcp} and
   Hadoop~\cite{fbdc}.}
   \label{tab:sweeps}
@@ -56,29 +56,29 @@ TCP uses a 1\,ms minimum retransmission timeout (RTO) and a 10\,ms
 connection timeout, and every flow opens its own connection.
 
 \paragraph{Traffic.}
-Flows arrive as a Poisson process for 4\,ms.
-The \emph{offered load} is the fraction of the hosts' link capacity
-they ask for.
-90\% of flows are 10\,KB (small) and 10\% are 1\,MB
-(large), so small flows are most flows but carry only $f = 8.3\%$ of the bytes.
-Here $f$, the small flows' share of bytes, is the quantity that sets
-the bypass's cost.
-Flows go between hosts in one of two patterns.
-Under \emph{uniform} traffic, source and destination hosts are drawn
-at random: the realistic case.
-Under a \emph{permutation}, every router's hosts send only to the
-hosts of one partner router: the worst case for
-throughput~\cite{namyar}, and the case the models describe.
-It is the flow-level checker's first permutation for the same seed,
-so simulated pairs line up with predicted ones.
+Flows start at random times (a Poisson process) over 4\,ms.
+The \emph{offered load} is the share of each host's link capacity
+that its flows ask for.
+By default, 90\% of flows are small (10\,KB) and 10\% are large
+(1\,MB), so small flows are most of the flows but only $F = 8.3\%$ of
+the bytes.
+This share of bytes, $F$, is what sets the bypass's cost.
+We use two traffic patterns.
+Under \emph{uniform} traffic, each flow goes between two random hosts:
+the realistic case.
+Under a \emph{permutation}, each router's hosts send only to one other
+router's hosts: the worst case for throughput~\cite{namyar}, and the
+case the models describe.
+The simulation uses the same permutation as the flow-level checker,
+so the two can be compared pair by pair.
 
 \paragraph{Experiments.}
 The hypotheses turn on three things: how busy the fabric is, how much
-of the traffic the bypass carries ($f$), and how concentrated the
+of the traffic the bypass carries ($F$), and how concentrated the
 traffic is.
 Each experiment varies one or two of them to answer one question
 (\autoref{tab:sweeps}).
-We raise $f$ by making the small flows larger.
+We raise $F$ by making the small flows larger.
 Each setting runs on 3 topology seeds, with and without the bypass on
 the same flows, so each flow can be compared with itself.
 
@@ -101,7 +101,7 @@ The checker builds the same topology and Spraypoint tables as
 the simulator and computes, for every pair, the shortest distance and
 $c$, the number of edge-disjoint shortest paths.
 For 10 random permutations for each of 3 seeds, at both scales and
-each $f$, it computes oversubscription two ways: under \textbf{ECMP},
+each $F$, it computes oversubscription two ways: under \textbf{ECMP},
 splitting each pair's traffic evenly at every hop, as hashing
 switches do with many flows; and under the \textbf{best split}, the
 paper's multi-commodity flow LP, solved with the Garg--K\"onemann
@@ -123,7 +123,7 @@ pair.\footnote{The paper's printed $\mu_5$ formula uses the share of
 and our implementation uses OR.}
 Spraypoint paths take 3.61 hops on average, and each pair gets about
 $d(1 - e^{-h}) \approx 55$ edge-disjoint paths.
-We extend these to the bypass, at the paper's scale, with $f$ the
+We extend these to the bypass, at the paper's scale, with $F$ the
 share of each pair's bytes in small, bypassed flows.
 
 \paragraph{Path length.}
@@ -144,17 +144,17 @@ all pairs also have $c = 1$.
 
 \paragraph{Best split.}
 If each pair sends $x$ links' worth, then as long as its small bytes
-fit in its shortest paths, $f x \le c$, the bypass only claims
+fit in its shortest paths, $F x \le c$, the bypass only claims
 capacity the LP would fill first anyway; past that, the pair is
-capped at $x \le c/f$:
+capped at $x \le c/F$:
 \[
-  \text{oversubscription} = \max\!\Big( \frac{1}{\sumu},\ \frac{f d}{c} \Big),
+  \text{oversubscription} = \max\!\Big( \frac{1}{\sumu},\ \frac{F d}{c} \Big),
 \]
-which is free while $f < c/(d \sumu) = c/19.6$.
+which is free while $F < c/(d \sumu) = c/19.6$.
 A random permutation holds about 64 neighboring pairs and 60 2-hop
 pairs with $c = 1$, so even with ideal routing the bypass is free
-only while $f \lesssim 5\%$; above that, oversubscription grows as $f
-d$: 6.4 at $f = 10\%$, 12.8 at 20\%.
+only while $F \lesssim 5\%$; above that, oversubscription grows as $F
+d$: 6.4 at $F = 10\%$, 12.8 at 20\%.
 When two single-path pairs share a link, the threshold halves, to about 2.6\%.
 
 \paragraph{ECMP.}
@@ -164,9 +164,9 @@ would have cleared.
 If the busiest link carries $O_{\text{ecmp}}/d$ per unit of demand
 without the bypass,
 \[
-  \text{oversubscription}_{\text{ECMP}}(f) \approx O_{\text{ecmp}} (1
-  - f) + \frac{f d}{c},
+  \text{oversubscription}_{\text{ECMP}}(F) \approx O_{\text{ecmp}} (1
+  - F) + \frac{F d}{c},
 \]
-so under ECMP the bypass costs throughput at every $f$, not only past 5\%.
+so under ECMP the bypass costs throughput at every $F$, not only past 5\%.
 On our network ($d^2/n = 1$), single-path pairs are common and often
 share links, which both formulas ignore.
