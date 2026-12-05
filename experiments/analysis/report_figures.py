@@ -5,7 +5,8 @@
 Figures go to report/figures/ as PDF, and tables to report/tables/ as LaTeX
 tabular fragments that the report \\inputs.  Both are committed, since the results are
 not.  Some tables are not \\input but hold the numbers the report's text quotes:
-bypass-distances, model-vs-ns3, permutation-large, permutation-timeouts and uniform-share.
+bypass-distances, model-throughput, model-vs-ns3, permutation-large, permutation-timeouts,
+uniform-drops, uniform-share and uniform-workloads.
 The batches are pinned below, so the report always shows the same runs; a figure
 whose batch is not pinned or missing is skipped with a warning, so the rest still regenerate.
 """
@@ -15,7 +16,6 @@ import warnings
 from pathlib import Path
 
 import matplotlib
-import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -33,20 +33,21 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 # remote/2026-11-14_105332_5770a94-yusong; its SOURCES.md says why the two can be mixed.
 FINAL = common.RESULTS_ROOT / "final"
 BATCHES = {sweep: FINAL for sweep in [
-    "03-load-sweep", "04-oversubscription", "05-bypass-model", "06-permutation", "07-share-sweep",
+    "03-load-sweep", "05-bypass-model", "06-permutation", "07-share-sweep",
     "08-small-fraction", "09-small-size", "10-websearch", "11-hadoop"]}
 REPORT = common.ROOT / "report"
 FIGURES = REPORT / "figures"
 TABLES = REPORT / "tables"
 
-# One column of the report is 6.5 inches wide.
-WIDTH = 6.5
+# The report has two columns: figures are either a column wide or span the page.
+WIDTH = 7.0
+COLUMN = 3.375
 SMALL = ["small_adjacent", "small_other"]
-SHORT_CLASS = {"small_adjacent": "Small, neighboring routers", "small_other": "Small, other routers", "large": "Large"}
+SHORT_CLASS = {"small_adjacent": "Neighboring routers", "small_other": "Other routers"}
 TABLE_CLASS = {"small_adjacent": "Neighbors", "small_other": "Other pairs"}
 MODES = common.MODES
 TABLE_MODE = {"none": "None", "shortest": "Shortest-path"}
-KINDS = ["Neighboring", "2 hops, c = 1", "2 hops, c = 2", "2 hops, c ≥ 3", "3+ hops"]
+KINDS = ["1 hop", "2 hops, c = 1", "2 hops, c = 2", "2 hops, c ≥ 3", "3+ hops"]
 
 
 def available(sweep):
@@ -94,10 +95,11 @@ def signed(value, digits=1):
 
 
 def style():
+    """common.setup_plots' look, at print sizes."""
     common.setup_plots()
-    plt.rcParams.update({"figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white",
-                         "font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9, "legend.fontsize": 8,
-                         "xtick.labelsize": 8, "ytick.labelsize": 8, "lines.linewidth": 1.6, "lines.markersize": 5})
+    plt.rcParams.update({"font.size": 8, "axes.titlesize": 9, "axes.labelsize": 8, "legend.fontsize": 8,
+                         "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.titlepad": 5,
+                         "lines.linewidth": 1.5, "lines.markersize": 6})
 
 
 def mode_line(axis, x, y, mode, **extra):
@@ -105,8 +107,25 @@ def mode_line(axis, x, y, mode, **extra):
               label=common.MODE_NAMES[mode], **extra)
 
 
+def reference(axis, y):
+    """The line that means no change, such as 0% or 100% of the baseline."""
+    axis.axhline(y, color=common.AXIS_COLOR, linewidth=0.8, zorder=1)
+
+
+def top_legend(figure, handles=None, ncol=None):
+    """Every figure's legend: centered above its panels, so no legend covers data.  Call it
+    after tight_layout; save's tight bounding box takes it in."""
+    if handles is None:
+        handles = figure.axes[0].get_legend_handles_labels()[0]
+    ncol = ncol or len(handles)
+    # Matplotlib fills a legend column by column; reorder so it reads row by row.
+    handles = [handles[i] for column in range(ncol) for i in range(column, len(handles), ncol)]
+    figure.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=ncol,
+                  frameon=False, handlelength=2, columnspacing=1.6, borderaxespad=0)
+
+
 # ---------------------------------------------------------------------------------------
-# Uniform traffic: 03-load-sweep and 04-oversubscription
+# Uniform traffic: 03-load-sweep
 
 
 def load_sweep():
@@ -116,18 +135,20 @@ def load_sweep():
     # Median and timeouts against load.
     medians = common.fct_table(flows, ["class", "load", "bypass"])["p50"]
     timeouts = common.timeout_table(flows, ["class", "load", "bypass"])
-    figure, axes = plt.subplots(2, 2, figsize=(WIDTH, 4.2), sharex=True)
+    # Rows share a scale, so neighbors and other pairs compare at a glance.
+    figure, axes = plt.subplots(2, 2, figsize=(COLUMN, 3.2), sharex=True, sharey="row")
     for column, flow_class in enumerate(SMALL):
         for mode in MODES:
             m = medians.xs((flow_class, mode), level=["class", "bypass"])
             t = timeouts["any_timeout_pct"].xs((flow_class, mode), level=["class", "bypass"])
             mode_line(axes[0, column], m.index, m, mode)
             mode_line(axes[1, column], t.index, t, mode)
-        axes[0, column].set(title=SHORT_CLASS[flow_class], ylim=(0, None))
-        axes[1, column].set(xlabel="Offered load", ylim=(0, None))
-    axes[0, 0].set_ylabel("Median FCT (µs)")
-    axes[1, 0].set_ylabel("Flows with a timeout (%)")
-    axes[1, 0].legend(loc="upper left")
+        axes[0, column].set_title(SHORT_CLASS[flow_class])
+        axes[1, column].set(xlabel="Offered load", xticks=sorted(flows["load"].unique()))
+    axes[0, 0].set(ylabel="Median FCT (µs)", ylim=(0, None))
+    axes[1, 0].set(ylabel="With a timeout (%)", ylim=(0, None))
+    figure.tight_layout()
+    top_legend(figure)
     save(figure, "uniform-latency")
 
     # Table: everything about small flows at load 0.5.
@@ -147,29 +168,23 @@ def load_sweep():
     write_table("uniform-h1", ["Small flows", "Bypass", "Hops", "Median ($\\mu$s)", "Clean p99 ($\\mu$s)", "Timeouts", "Raw p99 ($\\mu$s)"],
                 rows, "llrrrrr", groups)
 
-    # Large flows and links at load 0.5, for the hosts-per-router comparison.
-    return flows[flows["load"] == 0.5], [r for r in runs if r.load == 0.5]
-
-
-def oversubscription(flows_four, runs_four):
-    runs = sweep_runs("04-oversubscription")
-    flows = pd.concat([flows_four, common.load_flows(runs)], ignore_index=True)
-    common.select("04-oversubscription", BATCHES["04-oversubscription"])
-    links = pd.concat([common.load_links(runs_four), common.load_links(runs)], ignore_index=True)
-    timeouts = common.timeout_table(flows, ["class", "hosts", "bypass"])["any_timeout_pct"]
-
-    goodput = common.goodput_table(flows, ["hosts", "bypass"])["mean"].unstack("bypass")
-    utilization = common.link_table(links, ["hosts", "bypass"])["mean_utilization"].unstack("bypass")
-    drops = pd.Series({(r.hosts, r.bypass): r.summary["drops"]["router_queue"] for r in runs_four + runs}).groupby(level=[0, 1]).mean().unstack()
+    # Table: where packets drop, on fabric ports or on routers' ports down to their hosts,
+    # which the bypass cannot shorten; mean per run, in thousands.
+    drops = []
+    for run in runs:
+        ports = pd.read_csv(run.path / "links.csv", usecols=["port_kind", "queue_drops"])
+        for kind, count in ports.groupby("port_kind")["queue_drops"].sum().items():
+            drops.append({"load": run.load, "bypass": run.bypass, "kind": kind, "drops": count})
+    drops = pd.DataFrame(drops).groupby(["load", "kind", "bypass"])["drops"].mean().unstack("bypass")
     rows = []
-    for hosts in [4, 6, 8]:
-        rows.append([str(hosts), f"{utilization.loc[hosts, 'none']:.2f}", f"{drops.loc[hosts, 'none'] / 1000:,.0f}k".replace(",", "{,}"),
-                     pct(timeouts[("small_adjacent", hosts, "none")], 2) + " $\\to$ " + pct(timeouts[("small_adjacent", hosts, "shortest")], 2),
-                     pct(timeouts[("small_other", hosts, "none")], 2) + " $\\to$ " + pct(timeouts[("small_other", hosts, "shortest")], 2),
-                     f"{goodput.loc[hosts, 'none']:.1f}",
-                     signed(100 * (goodput.loc[hosts, 'shortest'] / goodput.loc[hosts, 'none'] - 1))])
-    write_table("uniform-hosts", ["Hosts", "Util.", "Drops", "Timeouts, neighbors", "Timeouts, others",
-                                  "Large (Gbps)", "Change"], rows, "rrrccrr")
+    for load in sorted(flows["load"].unique()):
+        at = drops.xs(load, level="load")
+        cells = [f"{load:g}"]
+        for kind in ["fabric", "downlink"]:
+            cells.append(" $\\to$ ".join(f"{at.loc[kind, mode] / 1000:.1f}" for mode in MODES))
+        cells.append(" $\\to$ ".join(pct(100 * at.loc["downlink", mode] / at[mode].sum(), 0) for mode in MODES))
+        rows.append(cells)
+    write_table("uniform-drops", ["Load", "Fabric (k)", "To hosts (k)", "To hosts, share"], rows, "rccc")
 
 
 # ---------------------------------------------------------------------------------------
@@ -190,22 +205,25 @@ def model_checks():
         checks["ecmp_r_none"] * (1 - checks["share"]) + checks["share"] * checks["degree"] / checks["min_c"])
     checks["model_ideal_kept"] = checks["model_ideal_none"] / checks["model_ideal"]
 
+    # The checker in the bypass's color, the formulas as gray references.
     scales = [(1000, 64), (256, 16)]
-    figure, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.7), sharey=True)
+    titles = {1000: "Paper (n = 1000)", 256: "Ours (n = 256)"}
+    color = common.MODE_COLORS["shortest"]
+    figure, axes = plt.subplots(1, 2, figsize=(COLUMN, 2.3), sharey=True)
     for axis, (nodes, degree) in zip(axes, scales):
         mean = checks[(checks["nodes"] == nodes)].groupby(["mode", "share"])[
             ["ecmp_kept", "lp_kept", "model_ecmp_kept", "model_ideal_kept"]].mean()
         data = mean.xs("shortest", level="mode")
-        axis.plot(data.index * 100, data["ecmp_kept"] * 100, color=common.MODE_COLORS["shortest"],
-                  marker=common.MODE_MARKERS["shortest"], label="Checker, ECMP")
-        axis.plot(data.index * 100, data["lp_kept"] * 100, color=common.MODE_COLORS["shortest"], linestyle="--",
-                  label="Checker, best split")
-        axis.plot(data.index * 100, data["model_ecmp_kept"] * 100, color="#52514e", linewidth=1, label="ECMP model")
-        axis.plot(data.index * 100, data["model_ideal_kept"] * 100, color="#52514e", linewidth=1, linestyle=":",
-                  label="Ideal model")
-        axis.set(title=f"n = {nodes}, d = {degree}", xlabel="Small flows' share of bytes, f (%)", ylim=(0, 105))
-    axes[0].set_ylabel("Throughput kept (%)")
-    axes[1].legend(fontsize=7)
+        axis.plot(data.index * 100, data["ecmp_kept"] * 100, color=color, label="Checker, ECMP")
+        axis.plot(data.index * 100, data["lp_kept"] * 100, color=color, linestyle="--", label="Checker, best split")
+        axis.plot(data.index * 100, data["model_ecmp_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
+                  label="ECMP model")
+        axis.plot(data.index * 100, data["model_ideal_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
+                  linestyle=":", label="Ideal model")
+        axis.set(title=titles[nodes], xlabel="f (%)", xticks=[0, 10, 20, 30])
+    axes[0].set(ylabel="Throughput kept (%)", ylim=(0, 105))
+    figure.tight_layout()
+    top_legend(figure, ncol=2)
     save(figure, "model-throughput")
 
     rows, groups = [], []
@@ -248,15 +266,15 @@ def permutation(pair_loads, checks):
     timeouts = common.timeout_table(flows, ["class", "share", "load", "bypass"])["any_timeout_pct"]
 
     shares = sorted(flows["share"].unique())
-    figure, axes = plt.subplots(1, len(shares), figsize=(WIDTH, 2.4), sharey=True)
+    figure, axes = plt.subplots(1, len(shares), figsize=(WIDTH, 2.0), sharey=True)
     for axis, share in zip(axes, shares):
         for mode in MODES:
             data = timeouts.xs(("small_adjacent", share, mode), level=["class", "share", "bypass"])
             mode_line(axis, data.index, data, mode)
-        axis.set(title=f"f = {round(100 * share, 1):g}%", xlabel="Offered load")
-    axes[0].set_ylim(bottom=0)
-    axes[0].set_ylabel("Timeouts, small flows\nbetween neighbors (%)")
-    axes[0].legend()
+        axis.set(title=f"f = {round(100 * share, 1):g}%", xlabel="Offered load", xticks=sorted(flows["load"].unique()))
+    axes[0].set(ylabel="Neighbors' small flows\nwith a timeout (%)", ylim=(0, None))
+    figure.tight_layout()
+    top_legend(figure)
     save(figure, "permutation-timeouts")
 
     rows, groups = [], []
@@ -307,19 +325,26 @@ def permutation(pair_loads, checks):
     per_pair = per_pair.merge(shape, on=["seed", "source_router", "destination_router"])
     per_pair["kind"] = [pair_kind(d, c) for d, c in zip(per_pair["distance"], per_pair["c"])]
 
+    # Each kind of pair as a range, from its worst pair to its mean: dots, not bars, since
+    # the axis does not start at zero.
     top = per_pair[(per_pair["share"] == max(shares)) & (per_pair["load"] == per_pair["load"].max())]
-    figure, axis = plt.subplots(figsize=(WIDTH, 2.4))
     grouped = top.groupby("kind")["shortest"]
+    means = np.array([grouped.mean()[k] * 100 for k in KINDS])
+    worst_pairs = np.array([grouped.min()[k] * 100 for k in KINDS])
+    color = common.MODE_COLORS["shortest"]
     x = np.arange(len(KINDS))
-    axis.bar(x, [grouped.mean()[k] * 100 for k in KINDS], width=0.5, color=common.MODE_COLORS["shortest"],
-             label=f"{common.MODE_NAMES['shortest']}, mean")
-    axis.scatter(x, [grouped.min()[k] * 100 for k in KINDS], color="#0b0b0b", marker="_", s=200, zorder=3,
-                 label="Worst pair")
-    axis.axhline(100, color="#b5b4ad", linewidth=1)
-    axis.set(xticks=range(len(KINDS)), xticklabels=KINDS, ylabel="Large-flow throughput kept (%)", ylim=(50, 110),
-             title=f"f = {round(100 * max(shares), 1):g}%, load {per_pair['load'].max():g}")
-    axis.grid(axis="x", visible=False)
-    axis.legend(ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.14), frameon=False)
+    figure, axis = plt.subplots(figsize=(COLUMN, 2.3))
+    reference(axis, 100)
+    axis.text(-0.45, 100.5, "No bypass", ha="left", va="bottom", color=common.SECONDARY_INK, fontsize=7)
+    axis.vlines(x, worst_pairs, means, color=color, linewidth=1.5, zorder=2)
+    axis.plot(x, means, linestyle="", marker="o", markersize=7, color=color, label="Mean over pairs and seeds", zorder=3)
+    axis.plot(x, worst_pairs, linestyle="", marker="o", markersize=6, color=color, markerfacecolor="white",
+              markeredgecolor=color, markeredgewidth=1.5, label="Worst pair", zorder=3)
+    axis.set(xticks=x, xticklabels=[k.replace(", ", "\n") for k in KINDS], xlim=(-0.5, len(KINDS) - 0.5), ylim=(50, 110),
+             ylabel="Large-flow throughput kept (%)")
+    axis.tick_params(axis="x", length=0)
+    figure.tight_layout()
+    top_legend(figure)
     save(figure, "permutation-pairs")
 
     # The worst pair against the ECMP model for the same permutation (matching 0).
@@ -331,18 +356,22 @@ def permutation(pair_loads, checks):
                         "model": np.interp(share, m["share"], m["ecmp_kept"]), "ns3": group["shortest"].min()})
     worst = pd.DataFrame(records).groupby(["share", "load"])[["model", "ns3"]].mean()
 
-    # One panel; the report includes it at 0.6\linewidth.
-    figure, axis = plt.subplots(figsize=(0.6 * WIDTH, 2.4))
+    # One column wide.  ns-3 colored by load, and the checker
+    # as the gray reference.
+    figure, axis = plt.subplots(figsize=(COLUMN, 2.4))
     loads = sorted(per_pair["load"].unique())
-    shades = dict(zip(loads, common.setting_colors(loads).values()))
+    shades = common.load_colors(loads)
     model_line = worst.xs(loads[-1], level="load")["model"]
-    axis.plot(model_line.index * 100, model_line * 100, color="#0b0b0b", linestyle="--", marker="x",
-              label="Checker (ECMP), same permutation")
+    axis.plot(model_line.index * 100, model_line * 100, color=common.REFERENCE_COLOR, linestyle="--", marker="s",
+              label="Checker (ECMP)")
     for load in loads:
         line = worst.xs(load, level="load")["ns3"]
-        axis.plot(line.index * 100, line * 100, color=shades[load], marker="o", label=f"ns-3, load {load:g}")
-    axis.set(xlabel="Small flows' share of bytes, f (%)", ylabel="Worst pair's throughput kept (%)", ylim=(50, 105))
-    axis.legend(fontsize=7)
+        axis.plot(line.index * 100, line * 100, color=shades[load], marker=common.MODE_MARKERS["shortest"],
+                  label=f"ns-3, load {load:g}")
+    axis.set(xlabel="Small flows' share of bytes, f (%)", ylabel="Worst pair's throughput kept (%)", ylim=(50, 105),
+             xticks=[100 * s for s in shares], xticklabels=[f"{round(100 * s, 1):g}" for s in shares])
+    figure.tight_layout()
+    top_legend(figure, ncol=2)
     save(figure, "model-vs-ns3")
 
     rows = []
@@ -408,7 +437,18 @@ WORKLOADS = [
     ("10-websearch", "WebSearch", lambda r: f"WebSearch, cutoff {cutoff_label(r.cutoff)}"),
     ("11-hadoop", "Hadoop", lambda r: f"Hadoop, cutoff {cutoff_label(r.cutoff)}"),
 ]
-FAMILY_MARKERS = {"Two sizes": "o", "WebSearch": "s", "Hadoop": "^"}
+# What each family is, written out above its rows.
+FAMILY_HEADERS = {"Two sizes": "Two sizes: small flows + 1 MB flows",
+                  "WebSearch": "WebSearch sizes: small up to the cutoff",
+                  "Hadoop": "Hadoop sizes: small up to the cutoff"}
+
+
+def workload_label(family, name):
+    """A workload's row label in plain text: the share and size of its small flows, or its cutoff."""
+    text = name.replace("\\,", " ").replace("\\%", "%").removeprefix(f"{family}, ")
+    if text.startswith("Default: "):
+        return text.removeprefix("Default: ").replace("% ", "% of flows ") + " (default)"
+    return text.replace("% ", "% of flows ", 1) if family == "Two sizes" else text
 
 
 def workload_rows():
@@ -450,25 +490,49 @@ def workloads():
         return
     print(table.drop(columns=["family"]).round(3).to_string())
     loads = sorted(table["load"].unique())
-    shades = dict(zip(loads, common.setting_colors(loads).values()))
+    shades = common.load_colors(loads)
+    # Every panel is an improvement with the bypass, so better is to the right in all three:
+    # fewer timeouts, a lower clean p99, a higher mean goodput.
+    table["fewer_timeouts"] = 100 * (1 - table["timeouts_shortest"] / table["timeouts_none"])
+    table["lower_clean_p99"] = -table["clean_p99_change"]
 
-    figure, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.5))
-    panels = [(table["timeouts_shortest"] / table["timeouts_none"] * 100, "Small flows' timeouts\nvs no bypass (%)", 100),
-              (100 + table["clean_p99_change"], "Small flows' clean p99\nvs no bypass (%)", 100),
-              (table["mean_change"], "Large flows' mean goodput\nchange (%)", 0)]
-    for axis, (values, label, reference) in zip(axes, panels):
-        for (family, load), rows in table.groupby(["family", "load"]):
-            axis.scatter(rows["share"] * 100, values[rows.index], color=shades[load], marker=FAMILY_MARKERS[family],
-                         s=22, edgecolor="white", linewidth=0.4, zorder=3)
-        axis.axhline(reference, color="#b5b4ad", linewidth=1)
-        axis.set(xscale="log", xlabel="Small flows' share of bytes, f (%)", ylabel=label)
-        axis.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x:g}"))
-    axes[0].set_ylim(40, 105)
-    axes[1].set_ylim(40, 105)
-    handles = [plt.Line2D([], [], color="#52514e", marker=m, linestyle="", label=f) for f, m in FAMILY_MARKERS.items()]
-    handles += [plt.Line2D([], [], color=shades[l], marker="o", linestyle="", label=f"Load {l:g}") for l in loads]
-    figure.tight_layout(w_pad=1.2)
-    figure.legend(handles=handles, ncol=6, frameon=False, fontsize=7, loc="upper center", bbox_to_anchor=(0.5, 0.0))
+    # One row per workload, under a header for its family, each family in order of f.
+    # 99% small flows ran at load 0.3 only (08-small-fraction-settings.sh), so the report
+    # leaves it out; the table below keeps it.
+    shown = table[table["name"] != "99\\% 10\\,KB"]
+    scenarios = shown.groupby(["family", "sweep", "name"], sort=False)["share"].mean().reset_index()
+    rows, labels, headers = [], [], []
+    for family, header in FAMILY_HEADERS.items():
+        headers.append(len(labels))
+        labels.append(header)
+        for _, s in scenarios[scenarios["family"] == family].sort_values("share").iterrows():
+            rows.append((len(labels), s.sweep, s["name"]))
+            labels.append(f"{workload_label(family, s['name'])}, f = {100 * s.share:.2g}%")
+
+    # Each panel its own measure and scale.
+    panels = [("fewer_timeouts", "Small flows:\nfewer timeouts"),
+              ("lower_clean_p99", "Small flows:\nlower clean p99"),
+              ("mean_change", "Large flows:\nhigher mean goodput")]
+    figure, axes = plt.subplots(1, 3, figsize=(WIDTH, 0.14 * len(labels) + 1.0), sharey=True)
+    for axis, (column, title) in zip(axes, panels):
+        axis.axvline(0, color=common.AXIS_COLOR, linewidth=0.8, zorder=1)
+        for y, sweep, name in rows:
+            at = shown[(shown["sweep"] == sweep) & (shown["name"] == name)].sort_values("load")
+            axis.plot(at[column], [y] * len(at), color=common.GRID_COLOR, linewidth=2.5, zorder=2)
+            for _, r in at.iterrows():
+                axis.plot(r[column], y, marker="o", markersize=5.5, color=shades[r.load], linestyle="", zorder=3)
+        axis.set_title(title)
+        axis.grid(axis="x", visible=True)
+        axis.grid(axis="y", visible=False)
+        axis.tick_params(axis="y", length=0)
+    axes[1].set_xlabel("Improvement with the bypass (%), better →")
+    axes[0].set_yticks(range(len(labels)), labels)
+    for i in headers:
+        axes[0].get_yticklabels()[i].set(fontweight="bold", color=common.INK)
+    axes[0].set_ylim(len(labels) - 0.5, -0.6)
+    handles = [plt.Line2D([], [], color=shades[l], marker="o", linestyle="", label=f"Load {l:g}") for l in loads]
+    figure.tight_layout()
+    top_legend(figure, handles)
     save(figure, "uniform-workloads")
 
     # Table at load 0.5, or the one load a scenario ran at.
@@ -490,9 +554,7 @@ def main():
     TABLES.mkdir(parents=True, exist_ok=True)
     style()
     if available("03-load-sweep"):
-        flows_four, runs_four = load_sweep()
-        if available("04-oversubscription"):
-            oversubscription(flows_four, runs_four)
+        load_sweep()
     if available("05-bypass-model"):
         pair_loads, checks = model_checks()
         if available("06-permutation"):

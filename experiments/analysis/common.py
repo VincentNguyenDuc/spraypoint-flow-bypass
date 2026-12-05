@@ -1,11 +1,13 @@
 """Loads experiment results from one batch,
-experiments/results/<machine>/<batch>/<experiment>/<run>/, for the analysis scripts."""
+experiments/results/<machine>/<batch>/<experiment>/<run>/, for report_figures.py, and
+holds the figures' shared look."""
 
 import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import matplotlib.colors
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -13,25 +15,18 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS_ROOT = ROOT / "experiments" / "results"
 
-# The sweep the analysis scripts read: 03-load-sweep, which keeps the full-scale design's
-# proportions, or 02-small-sweep, 04-oversubscription, 06-permutation, 07-share-sweep,
-# or 01-smoke for a quick check that the scripts run, though its runs are too short
-# for tail numbers.  A script that reads several sweeps calls select for each.
+# The sweep the loaders read, 03-load-sweep unless SWEEP says otherwise; report_figures.py
+# calls select for each sweep it reads.
 SWEEP = os.environ.get("SWEEP", "03-load-sweep")
 BASELINE_EXPERIMENT = f"{SWEEP}-baseline"
 BYPASS_EXPERIMENT = f"{SWEEP}-bypass"
 
-# What varies between a sweep's runs besides the seed and the bypass mode.  Every table
-# groups by all of SETTINGS, and every plot puts the last one, SETTING, on its x-axis,
-# with one panel per value of the others (see panels).  Most sweeps vary the offered
-# load.  04-oversubscription holds the load at 0.5 and varies the hosts per router,
-# which makes the fabric busier while each host link stays at the same load.
-# 06-permutation and 07-share-sweep vary both the small flows' share of bytes and the
-# load, under permutation and uniform traffic, as do 08-small-fraction and 09-small-size
-# with more or larger small flows.  10-websearch and 11-hadoop vary the small-flow cutoff
-# on a published flow-size distribution, and the load.
+# What varies between a sweep's runs besides the seed and the bypass mode.  Most sweeps
+# vary the offered load.  06-permutation and 07-share-sweep vary both the small flows'
+# share of bytes and the load, under permutation and uniform traffic, as do
+# 08-small-fraction and 09-small-size with more or larger small flows.  10-websearch and
+# 11-hadoop vary the small-flow cutoff on a published flow-size distribution, and the load.
 _SWEEP_SETTINGS = {
-    "04-oversubscription": ["hosts"],
     "06-permutation": ["share", "load"],
     "07-share-sweep": ["share", "load"],
     "08-small-fraction": ["share", "load"],
@@ -41,41 +36,9 @@ _SWEEP_SETTINGS = {
 }
 SETTINGS = _SWEEP_SETTINGS.get(SWEEP, ["load"])
 SETTING = SETTINGS[-1]
-SETTING_LABELS = {"load": "Offered load", "hosts": "Hosts per router", "share": "Small flows' share of bytes",
+SETTING_LABELS = {"load": "Offered load", "share": "Small flows' share of bytes",
                   "cutoff": "Small-flow cutoff"}
 SETTING_LABEL = SETTING_LABELS[SETTING]
-
-
-def setting_name(value, setting=None):
-    """A label for one setting, such as "Load 0.5", "6 hosts per router" or "Small flows
-    20% of bytes".  The setting defaults to SETTING."""
-    setting = setting or SETTING
-    if setting == "load":
-        return f"Load {value:g}"
-    if setting == "hosts":
-        return f"{value:g} hosts per router"
-    if setting == "cutoff":
-        return f"Cutoff {value / 1000:g} KB"
-    return f"Small flows {100 * value:.3g}% of bytes"
-
-
-def panels(frame):
-    """(title, rows) for each combination of the settings other than SETTING, so that each
-    plot shows one setting on its x-axis.  With one setting, a single panel titled None."""
-    outer = SETTINGS[:-1]
-    if not outer:
-        yield None, frame
-        return
-    for values, rows in frame.groupby(outer):
-        values = values if isinstance(values, tuple) else (values,)
-        yield ", ".join(setting_name(v, s) for s, v in zip(outer, values)), rows
-
-
-def label_setting_axis(axis):
-    """Labels a plot's x-axis with the setting, in whole hosts when it counts hosts."""
-    axis.set_xlabel(SETTING_LABEL)
-    if SETTING == "hosts":
-        axis.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
 
 
 def _find_batch():
@@ -114,24 +77,26 @@ def select(sweep, results_dir):
 # network starts empty and drains at the end, so they see less load.
 TRIM_FRACTION = 0.1
 
-CLASSES = ["small_adjacent", "small_other", "large"]
-CLASS_NAMES = {
-    "small_adjacent": "Small, adjacent routers",
-    "small_other": "Small, other routers",
-    "large": "Large",
-}
 # The bypass modes analyzed.  The simulator also supports --bypass=adjacent, which the
 # report sets aside (Section 3); load_runs skips such runs.
 MODES = ["none", "shortest"]
 MODE_NAMES = {"none": "No bypass", "shortest": "Shortest-path bypass"}
-MODE_COLORS = {"none": "#2a78d6", "shortest": "#1baf7a"}
+# One color scheme for every figure.  Hue says which routing a mark shows, blue without
+# the bypass and orange with it; gray marks a reference, such as a model or the 0% and
+# 100% lines.  The two hues stay apart under color blindness, and markers also tell the
+# modes apart.
+MODE_COLORS = {"none": "#257de0", "shortest": "#f47230"}
 MODE_MARKERS = {"none": "o", "shortest": "^"}
+INK = "#191919"
+SECONDARY_INK = "#666666"
+REFERENCE_COLOR = "#666666"
+GRID_COLOR = "#e7e7e7"
+AXIS_COLOR = "#c2c2c2"
 SMALL_CLASSES = ["small_adjacent", "small_other"]
 
 # The handshake timeout is this many minimum RTOs: see ConnTimeout in
 # src/tcp/tcp-experiment.cc.
 CONN_TIMEOUT_RTOS = 10
-
 
 
 @dataclass
@@ -264,33 +229,6 @@ def load_model_checks():
     return pd.concat(oversubscription, ignore_index=True), pd.concat(pairs, ignore_index=True)
 
 
-def runs_table(runs):
-    """One row per run, for checking that the runs are healthy."""
-    rows = []
-    for run in runs:
-        drops = run.summary["drops"]
-        rows.append(
-            {
-                "run": run.name,
-                "bypass": run.bypass,
-                "load": run.load,
-                "hosts": run.hosts,
-                "share": run.share,
-                "cutoff": run.cutoff,
-                "seed": run.seed,
-                "flows": run.summary["flows"],
-                "unfinished": run.summary["flows"] - run.summary["completed"],
-                "ttl_drops": drops["ttl"],
-                "no_route_drops": drops["no_route"],
-                "queue_drops": drops["router_queue"] + drops["host_queue"],
-                "wall_minutes": round(float(run.meta.get("wall_seconds", "nan")) / 60, 1),
-                "peak_memory_mb": round(run.meta["peak_memory_mb"], 1),
-                "commit": run.meta.get("commit", ""),
-            }
-        )
-    return pd.DataFrame(rows)
-
-
 def load_flows(runs, trim=TRIM_FRACTION):
     """One row per flow, with fct_us.  An unfinished flow has an infinite FCT, so it
     counts as the worst flow in a percentile instead of disappearing."""
@@ -376,41 +314,6 @@ def timeout_table(flows, by):
     return table.astype({"flows": int})
 
 
-def seed_change_table(flows):
-    """How consistently each bypass mode changes small flows, seed by seed: each seed's
-    bypass run against the baseline run with the same flows.  Timeout changes are in
-    percentage points, since a baseline can have none; FCT changes are in percent."""
-    per_seed = timeout_table(flows, ["class", *SETTINGS, "seed", "bypass"])
-    baseline = per_seed.xs("none", level="bypass")
-    rows = []
-    for mode in [m for m in MODES if m != "none" and m in per_seed.index.get_level_values("bypass")]:
-        other = per_seed.xs(mode, level="bypass")
-        change = pd.DataFrame(
-            {
-                "timeout_pts": other["any_timeout_pct"] - baseline["any_timeout_pct"],
-                "fewer_timeouts": other["any_timeout_pct"] < baseline["any_timeout_pct"],
-                "clean_p50_pct": 100 * (other["clean_p50"] / baseline["clean_p50"] - 1),
-                "clean_p99_pct": 100 * (other["clean_p99"] / baseline["clean_p99"] - 1),
-            }
-        )
-        grouped = change.groupby(["class", *SETTINGS])
-        table = pd.DataFrame(
-            {
-                "seeds": grouped.size(),
-                "seeds_fewer_timeouts": grouped["fewer_timeouts"].sum(),
-                "timeout_pts_mean": grouped["timeout_pts"].mean(),
-                "timeout_pts_min": grouped["timeout_pts"].min(),
-                "timeout_pts_max": grouped["timeout_pts"].max(),
-                "clean_p50_pct_mean": grouped["clean_p50_pct"].mean(),
-                "clean_p99_pct_mean": grouped["clean_p99_pct"].mean(),
-                "clean_p99_pct_min": grouped["clean_p99_pct"].min(),
-                "clean_p99_pct_max": grouped["clean_p99_pct"].max(),
-            }
-        )
-        rows.append(table.assign(bypass=mode).set_index("bypass", append=True))
-    return pd.concat(rows).sort_index().astype({"seeds": int, "seeds_fewer_timeouts": int})
-
-
 def mean_hops_table(runs):
     """Mean fabric hops of delivered packets, including ACKs, by class, mode and setting."""
     paths = path_table(runs)
@@ -438,12 +341,6 @@ def goodput_table(flows, by):
 
     table = large.groupby(by, sort=True).apply(describe, include_groups=False)
     return table.astype({"flows": int})
-
-
-def traffic_mix(flows, by):
-    """Each class's share of flows and of bytes."""
-    totals = flows.groupby(list(by) + ["class"])["bytes"].agg(flows="count", bytes="sum")
-    return totals / totals.groupby(list(by)).transform("sum")
 
 
 def percentile(values, q):
@@ -504,59 +401,6 @@ def link_table(links, by):
     )
 
 
-def link_changes(links):
-    """Each bypass run's links paired with the same link in the baseline run at the same
-    setting and seed.  The topology depends only on the seed, so a link is the same link in
-    every mode."""
-    keys = [*SETTINGS, "seed", "from", "to"]
-    columns = ["utilization", "filled", "sent_small_bytes", "max_queue_packets"]
-    baseline = links[links["bypass"] == "none"][keys + columns]
-    paired = links[links["bypass"] != "none"][keys + ["bypass"] + columns].merge(
-        baseline, on=keys, suffixes=("", "_baseline")
-    )
-    paired["utilization_change"] = paired["utilization"] - paired["utilization_baseline"]
-    return paired
-
-
-def hotspot_table(paired, by, top_share=0.01):
-    """The links the bypass made busiest: the top_share of links by utilization gain.
-    If the bypass creates hotspots, these links are busier than the baseline's busiest
-    and their queues fill more often than before."""
-
-    def describe(group):
-        top = group.nlargest(max(1, round(top_share * len(group))), "utilization_change")
-        return pd.Series(
-            {
-                "links_busier": (group["utilization_change"] > 0.01).mean(),
-                "links_quieter": (group["utilization_change"] < -0.01).mean(),
-                "largest_gain": group["utilization_change"].max(),
-                "top_utilization_before": top["utilization_baseline"].mean(),
-                "top_utilization_after": top["utilization"].mean(),
-                "top_filled_before": top["filled_baseline"].mean(),
-                "top_filled_after": top["filled"].mean(),
-            }
-        )
-
-    return paired.groupby(by, sort=True).apply(describe, include_groups=False)
-
-
-def fan_in_table(links, by):
-    """How each destination's traffic arrives: the busiest neighbor's share of it, for a
-    fan-in across many neighbors this is small."""
-    delivered = links.assign(
-        delivered=links["delivered_small_bytes"] + links["delivered_large_bytes"]
-    )
-    keys = list(by) + ["seed", "to"]
-    per_destination = delivered.groupby(keys)["delivered"].agg(
-        total="sum",
-        busiest="max",
-        neighbors=lambda d: int((d > 0).sum()),
-    )
-    per_destination = per_destination[per_destination["total"] > 0]
-    per_destination["busiest_share"] = per_destination["busiest"] / per_destination["total"]
-    return per_destination.groupby(list(by))[["busiest_share", "neighbors"]].mean()
-
-
 def path_table(runs):
     """Share of delivered packets at each fabric hop count."""
     rows = [
@@ -569,134 +413,54 @@ def path_table(runs):
 
 
 def setup_plots():
+    """The shared look: white surface, hairline horizontal grid, no left spine or y ticks
+    (the grid carries the values), gray axis text, and markers ringed in white so they
+    stay legible where they cross a line."""
     plt.rcParams.update(
         {
             "figure.dpi": 110,
-            "figure.facecolor": "#fcfcfb",
-            "axes.facecolor": "#fcfcfb",
-            "axes.edgecolor": "#b5b4ad",
-            "axes.labelcolor": "#52514e",
-            "axes.titlecolor": "#0b0b0b",
+            "figure.facecolor": "white",
+            "axes.facecolor": "white",
+            "savefig.facecolor": "white",
+            "axes.edgecolor": AXIS_COLOR,
+            "axes.linewidth": 0.8,
+            "axes.labelcolor": SECONDARY_INK,
+            "axes.titlecolor": INK,
             "axes.titlesize": 11,
             "axes.labelsize": 10,
             "axes.grid": True,
+            "axes.grid.axis": "y",
             "axes.axisbelow": True,
             "axes.spines.top": False,
             "axes.spines.right": False,
-            "grid.color": "#e6e5e0",
+            "axes.spines.left": False,
+            "grid.color": GRID_COLOR,
             "grid.linewidth": 0.8,
-            "xtick.color": "#52514e",
-            "ytick.color": "#52514e",
+            "xtick.color": SECONDARY_INK,
+            "ytick.color": SECONDARY_INK,
+            "xtick.major.size": 3,
+            "xtick.major.width": 0.8,
+            "xtick.minor.size": 0,
+            "ytick.major.size": 0,
+            "ytick.minor.size": 0,
             "xtick.labelsize": 9,
             "ytick.labelsize": 9,
             "legend.frameon": False,
             "legend.fontsize": 9,
             "lines.linewidth": 2,
             "lines.markersize": 7,
+            "lines.markeredgecolor": "white",
+            "lines.markeredgewidth": 0.8,
+            "lines.solid_capstyle": "round",
+            "lines.solid_joinstyle": "round",
         }
     )
 
 
-def setting_colors(values):
-    """Light to dark by setting, since load and hosts per router are both ordered."""
-    ramp = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"]
+def load_colors(values):
+    """Matplotlib's default colors (tab10: blue, orange, green, red, ...) for loads, in
+    order, as most papers' plots use them."""
     values = sorted(set(values))
-    if len(values) == 1:
-        return {values[0]: ramp[2]}
-    return {value: ramp[round(i * (len(ramp) - 1) / (len(values) - 1))] for i, value in enumerate(values)}
+    return {value: matplotlib.colors.to_hex(plt.get_cmap("tab10")(i)) for i, value in enumerate(values)}
 
-
-def tail_curve(values):
-    """Sorted finite values, and the share of flows slower than each."""
-    values = np.sort(values)
-    share_slower = 1 - np.arange(1, len(values) + 1) / len(values)
-    finite = np.isfinite(values) & (share_slower > 0)
-    return values[finite], share_slower[finite]
-
-
-def plot_metric_by_mode(flows, metric, ylabel, table=fct_table, classes=CLASSES):
-    """A metric from table against the setting, one line per bypass mode and one panel per flow
-    class, in one figure per panel (see panels).  Lines show the mean across seeds, and bars
-    show the lowest and highest seed."""
-    per_seed = table(flows, ["class", "bypass", *SETTINGS, "seed"])[metric].reset_index()
-    figures = []
-    for title, rows in panels(per_seed):
-        figure, axes = plt.subplots(1, len(classes), figsize=(3.7 * len(classes), 3.4), sharex=True)
-        for axis, flow_class in zip(np.atleast_1d(axes), classes):
-            for mode in MODES:
-                data = rows[(rows["class"] == flow_class) & (rows["bypass"] == mode)]
-                if data.empty:
-                    continue
-                spread = data.groupby(SETTING)[metric].agg(["mean", "min", "max"])
-                axis.errorbar(
-                    spread.index,
-                    spread["mean"],
-                    yerr=[spread["mean"] - spread["min"], spread["max"] - spread["mean"]],
-                    color=MODE_COLORS[mode],
-                    marker=MODE_MARKERS[mode],
-                    label=MODE_NAMES[mode],
-                    capsize=3,
-                )
-            axis.set_title(CLASS_NAMES[flow_class])
-            label_setting_axis(axis)
-            axis.set_ylim(bottom=0)
-        axes = np.atleast_1d(axes)
-        axes[0].set_ylabel(ylabel)
-        axes[0].legend()
-        if title:
-            figure.suptitle(title)
-        figure.tight_layout()
-        figures.append(figure)
-    return figures
-
-
-def output_dir(script):
-    """Where an analysis script writes: ANALYSIS_DIR if set, otherwise
-    <batch>/analysis/<sweep>-<script>/."""
-    if "ANALYSIS_DIR" in os.environ:
-        return Path(os.environ["ANALYSIS_DIR"])
-    return RESULTS / "analysis" / f"{SWEEP}-{script}"
-
-
-class Output:
-    """Collects one analysis script's results in a folder: README.md with the headings,
-    notes and tables in order, one CSV per table, and one PNG per figure."""
-
-    def __init__(self, directory, title):
-        self.directory = Path(directory)
-        self.directory.mkdir(parents=True, exist_ok=True)
-        self.lines = [f"# {title}", ""]
-        self.figures = 0
-
-    def heading(self, text, level=2):
-        self.lines += ["#" * level + " " + text, ""]
-
-    def text(self, text):
-        """A paragraph, also printed so a run shows its progress."""
-        print(text)
-        self.lines += [text, ""]
-
-    def table(self, name, frame, float_format="{:,.2f}"):
-        frame.to_csv(self.directory / f"{name}.csv")
-        with pd.option_context("display.float_format", float_format.format, "display.width", 200,
-                               "display.max_columns", None, "display.max_rows", None):
-            rendered = frame.to_string()
-        self.lines += [f"`{name}.csv`", "", "```", rendered, "```", ""]
-
-    def figure(self, figure, name=None):
-        if name is None:
-            self.figures += 1
-            name = f"figure-{self.figures:02d}"
-        figure.savefig(self.directory / f"{name}.png", bbox_inches="tight")
-        plt.close(figure)
-        self.lines += [f"![{name}]({name}.png)", ""]
-
-    def figures_from(self, figures, name):
-        for i, figure in enumerate(figures, 1):
-            self.figure(figure, name if len(figures) == 1 else f"{name}-{i}")
-
-    def save(self):
-        path = self.directory / "README.md"
-        path.write_text("\n".join(self.lines))
-        print(f"Wrote {path}")
 

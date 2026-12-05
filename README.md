@@ -7,7 +7,7 @@ The repository has four programs:
 - **Verifier** (`spraypoint-verifier`): checks that the Spraypoint logic is correct, against the paper.
 - **Model check** (`bypass-model`): checks the bypass's models on the same routing tables, without simulating packets: path lengths, shortest-path counts, and worst-case throughput as the small flows' share of bytes grows.
 - **TCP experiment** (`tcp-experiment`): an ns-3 simulation measuring flow completion times under default Spraypoint.
-- **TCP bypass** (`tcp-bypass`): the same simulation with the small-flow bypass on shortest paths between all routers (`--bypass=shortest`). It also supports `--bypass=adjacent`, the direct link between neighboring routers only, which the report sets aside (Section 3) and the experiments no longer run.
+- **TCP bypass** (`tcp-bypass`): the same simulation with the small-flow bypass on shortest paths between all routers (`--bypass=shortest`). It also supports `--bypass=adjacent`, the direct link between neighboring routers only, which the report sets aside (Section 5.2) and the experiments no longer run.
 
 **Start with the report, [report/report.pdf](report/report.pdf)**: it explains the project from the beginning and the models. Rebuild it with `latexmk` in `report/`.
 
@@ -32,9 +32,9 @@ flowchart TD
 - **TCP bypass (`src/tcp-bypass/`):** the same experiment, except that small flows can skip the spray step. It adds only that routing decision, through the two extension points the TCP experiment offers: `TcpExperiment::CreateRouting` picks each router's routing, and `SpraypointRouting::SelectNextHop` picks a packet's next hop. A new routing variant can follow the same pattern as a separate program.
 - **Tests (`test/`):** one folder per test. The verifier compares the core with the paper, without ns-3; `bypass-model` checks the bypass's models on the same tables, and its output is experiment data (`05-bypass-model`). `load-aware-bypass` is a standalone flow-level comparison, not run by `ctest` or by any experiment: it prints the worst-case ECMP oversubscription with the bypass, and with a load-aware variant in which large flows' spray step avoids the links that small flows use.
 - **Experiments (`experiments/`):** one script per experiment; see below.
-- **Analysis (`experiments/analysis/`):** Python scripts that read one batch of results and write tables and figures: `01-baseline.py`, `02-bypass-comparison.py`, `03-model-check.py` (the flow-level check against the permutation sweep) and `04-run-summary.py` (per-run health checks, paired comparisons and crossover candidates, for any sweep), plus the standalone `bootstrap.py` (confidence intervals from `04-run-summary.py`'s `runs.csv`) and `workload_cdf.py`.
-- **Report (`report/`):** the LaTeX report. `experiments/analysis/report_figures.py` reads pinned batches through the same helpers as the analysis scripts and writes its figures and tables.
-- `REPRODUCE.sh` runs every step, from building to the analysis; `REMOTE.sh` runs it on a server over SSH; `cmake/Ns3.cmake` fetches and builds ns-3.
+- **Analysis (`experiments/analysis/`):** `report_figures.py` reads the final data and writes the report's figures and tables, through the loaders and the shared figure style in `common.py`.
+- **Report (`report/`):** the LaTeX report.
+- `REPRODUCE.sh` runs every step, from building to the report; `REMOTE.sh` runs it on a server over SSH; `cmake/Ns3.cmake` fetches and builds ns-3.
 
 ### How experiments run
 
@@ -53,11 +53,8 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 
 | Experiment | What it tests | Traffic | What varies | Seeds | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `01-smoke` | the whole pipeline end to end, in seconds | uniform | load 0.1 and 0.3; bypass at 0.3 | 561 | 64 routers of degree 8 with 2 hosts each; flows for 1 ms, release delay 500 µs |
-| `02-small-sweep` | a quick sweep on a small network | uniform | load 0.1–0.7 | 561–565 | 64 routers of degree 8 with 2 hosts each |
 | `03-load-sweep` | H1, H3, and H2 with the default workload | uniform | load 0.1–0.9 | 561–563 | |
-| `04-oversubscription` | H2 with a busier fabric at the same host load | uniform | 6 or 8 hosts per router, load 0.5 | 561–563 | |
-| `05-bypass-model` | the models of Section 5, at flow level without packets | permutation | small byte share f 0–30%, at 256 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 16 and 64 |
+| `05-bypass-model` | the models of Section 4.1, at flow level without packets | permutation | small byte share f 0–30%, at 256 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 16 and 64 |
 | `06-permutation` | H2 in the worst case, and the models against ns-3 | router permutation | f 8.3, 20, 30%; load 0.1–0.4 | 561–563 | f set by 10, 27.8 or 47.6 KB small flows; every router sends to one partner |
 | `07-share-sweep` | H2 with more bytes in small flows | uniform | f 8.3, 20, 30%; load 0.5, 0.7 | 561–563 | the same small-flow sizes as `06` |
 | `08-small-fraction` | H2 with more of the flows small | uniform | 95% or 99% small flows (f 16%, 50%); load 0.3–0.7 | 561–563 | 99% runs at load 0.3 only: about 10 GB per run there, more at higher loads |
@@ -65,25 +62,19 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 | `10-websearch` | H2 on a published workload | uniform | small-flow cutoff 10 KB, 100 KB, 1 MB; load 0.3–0.7 | 561–563 | WebSearch flow sizes |
 | `11-hadoop` | H2 on a published workload | uniform | the same cutoffs; load 0.3–0.7 | 561–563 | Hadoop flow sizes |
 
-Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 01–07 from batch `remote/2026-11-20_150340_453fe48` with Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`; its `SOURCES.md` explains why the two can be mixed. Since results are not committed, regenerating the figures needs that folder. To run the analysis scripts on it, pass `--results experiments/results/final`.
+Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 03–07 from batch `remote/2026-11-20_150340_453fe48` with Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`; its `SOURCES.md` explains why the two can be mixed. It also holds runs of experiments the report no longer uses (01, 02 and 04), whose scripts have been removed. Since results are not committed, regenerating the figures needs that folder.
 
 ## Workflow
 
-`./REPRODUCE.sh` runs everything below in order, from building to the analysis. The individual steps are:
+`./REPRODUCE.sh` runs everything below in order, from building to the report. The individual steps are:
 
 ```bash
 cmake -B build                                 # configure
 cmake --build build --parallel                 # compile, into build/bin/
 ctest --test-dir build -L quick                # fast tests, in seconds
 ctest --test-dir build                         # all tests, including the full verifier
-experiments/01-smoke-baseline.sh               # quick end-to-end checks, about 10 seconds each
-experiments/01-smoke-bypass.sh
-JOBS=6 experiments/02-small-sweep-baseline.sh  # small network; JOBS sets how many runs go at once
-JOBS=6 experiments/02-small-sweep-bypass.sh    # same flows as the baseline sweep, with each bypass
-JOBS=6 experiments/03-load-sweep-baseline.sh   # larger network, using the same pattern
-JOBS=6 experiments/03-load-sweep-bypass.sh
-JOBS=3 experiments/04-oversubscription-baseline.sh  # busier fabric, same host load
-JOBS=3 experiments/04-oversubscription-bypass.sh
+JOBS=6 experiments/03-load-sweep-baseline.sh   # JOBS sets how many runs go at once
+JOBS=6 experiments/03-load-sweep-bypass.sh     # same flows as the baseline, with the bypass
 JOBS=1 experiments/05-bypass-model.sh           # flow-level model check; each run uses every core
 JOBS=6 experiments/06-permutation-baseline.sh  # permutation traffic around saturation
 JOBS=6 experiments/06-permutation-bypass.sh
@@ -97,11 +88,13 @@ JOBS=6 experiments/10-websearch-baseline.sh    # published flow-size distributio
 JOBS=6 experiments/10-websearch-bypass.sh
 JOBS=4 experiments/11-hadoop-baseline.sh
 JOBS=4 experiments/11-hadoop-bypass.sh
+experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py  # the report's figures and tables
+(cd report && latexmk)                         # the report PDF
 cmake --build build --target format            # format the C++ code before committing
 ```
 
 - **Reproduce an experiment:** run its script. It builds what it needs, and rerunning skips finished runs, so an interrupted experiment picks up where it stopped.
-- **Analyze results:** run `python3 -m venv experiments/analysis/.venv && experiments/analysis/.venv/bin/pip install -r experiments/analysis/requirements.txt` once, then run a script with that Python: `01-baseline.py` summarizes a sweep's baseline, `02-bypass-comparison.py` compares its bypass runs with the baseline on the same flows, `03-model-check.py` compares `06-permutation` with the flow-level check in `05-bypass-model`, and `04-run-summary.py` checks every run's health and lists each condition's paired comparison and crossover candidates. Each reads whatever runs have finished in the newest batch with its sweep, `03-load-sweep` unless `--sweep` picks another. Tables and figures group runs by what the sweep varies: the load; hosts per router for `04-oversubscription`; the small byte share and load for `06` to `09`; the cutoff and load for `10` and `11`. `--results` picks another batch folder (or set `RESULTS_MACHINE` and `RESULTS_BATCH`). Each writes `README.md` with its tables, plus one CSV per table and one PNG per figure, to `<batch>/analysis/<sweep>-<name>/`, or to `--output`.
+- **Regenerate the report's figures and tables:** run `python3 -m venv experiments/analysis/.venv && experiments/analysis/.venv/bin/pip install -r experiments/analysis/requirements.txt` once, then `experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py`. It reads `experiments/results/final/` and writes to `report/figures/` and `report/tables/`.
 - **Run on a server:** copy `.env.example` to `.env` and fill in the login, then run `./REMOTE.sh start`. It sends the current commit and runs `./REPRODUCE.sh` there, which keeps going after you disconnect. `./REMOTE.sh status` or `logs` shows its progress, and `./REMOTE.sh fetch` copies the results into `experiments/results/remote/`. The server needs `git`, `cmake`, `make`, a C++ compiler, and `python3` with `venv`, and password logins need `sshpass` locally (`brew install sshpass`).
 - **Add an experiment:** copy a script in `experiments/` and change its settings.
 - **Add a test:** create `test/<name>/` with a `CMakeLists.txt`, and add it to `test/CMakeLists.txt`.

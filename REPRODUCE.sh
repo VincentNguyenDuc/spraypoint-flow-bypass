@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproduces everything from a fresh clone: builds the programs, runs all tests, runs
-# every experiment, and writes the analysis of each sweep.
+# every experiment, and writes the report's figures and tables.
 #
 # It stops at the first failure.  Rerunning is safe and continues where it stopped,
 # since finished experiment runs are skipped, unless the code changed or NEW_BATCH=1
@@ -29,16 +29,10 @@ ctest --test-dir build --output-on-failure
 
 # Add new experiments here.
 step "Experiments"
-experiments/01-smoke-baseline.sh
-experiments/01-smoke-bypass.sh
-experiments/02-small-sweep-baseline.sh
-experiments/02-small-sweep-bypass.sh
 experiments/03-load-sweep-baseline.sh
 experiments/03-load-sweep-bypass.sh
-# The 8-host and load-0.7 runs need 6-8 GB each, so at most 4 run at once.
+# Some of these runs need 6-8 GB each, so at most 4 run at once.
 BIG_JOBS=$((${JOBS:-1} < 4 ? ${JOBS:-1} : 4))
-JOBS=$BIG_JOBS experiments/04-oversubscription-baseline.sh
-JOBS=$BIG_JOBS experiments/04-oversubscription-bypass.sh
 # Each run of the model check already uses every core.
 JOBS=1 experiments/05-bypass-model.sh
 experiments/06-permutation-baseline.sh
@@ -61,22 +55,6 @@ if [ ! -x experiments/analysis/.venv/bin/python ]; then
     experiments/analysis/.venv/bin/pip install --quiet -r experiments/analysis/requirements.txt
 fi
 
-
-step "Analysis"
-# analyze <script> <sweep>: runs an analysis script on one sweep of this batch, writing
-# to $BATCH_DIR/analysis/<sweep>-<name>/.
-analyze() {
-    experiments/analysis/.venv/bin/python "experiments/analysis/$1" --sweep "$2" --results "$BATCH_DIR"
-}
-for sweep in 02-small-sweep 03-load-sweep 04-oversubscription 06-permutation 07-share-sweep \
-    08-small-fraction 09-small-size 10-websearch 11-hadoop; do
-    analyze 01-baseline.py "$sweep"
-    analyze 02-bypass-comparison.py "$sweep"
-    analyze 04-run-summary.py "$sweep"
-done
-# Compares 06-permutation with the flow-level check in 05-bypass-model.
-analyze 03-model-check.py 06-permutation
-
 step "Report"
 # The report's figures and tables come from the batches pinned in report_figures.py.
 experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py
@@ -87,4 +65,4 @@ else
 fi
 
 step "Done"
-echo "Results and their analysis are in ${BATCH_DIR#"$ROOT/"}/."
+echo "Results are in ${BATCH_DIR#"$ROOT/"}/."

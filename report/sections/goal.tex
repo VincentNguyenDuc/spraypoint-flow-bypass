@@ -1,0 +1,21 @@
+\section{Goal}
+\label{sec:goal}
+
+RNG~\cite{rng} builds a datacenter fabric as a single layer of
+top-of-rack routers wired as a random graph, and its routing
+protocol, Spraypoint, spreads every pair's traffic over dozens of paths.
+We test a \emph{bypass} that lets small flows skip that spreading and
+take a shortest path: whether it recovers the latency that spraying
+gives up, and what it costs the rest of the traffic.
+
+A \emph{small flow} is one whose size is at most a threshold, 10\,KB
+in most of our experiments.
+The sending host marks every packet of a small flow, and its ACKs,
+with a DSCP code point, so routers can tell small-flow packets apart
+without inspecting anything else.
+Every router forwards a marked packet to a neighbor one hop closer to
+the destination, hashing the flow over all such neighbors (ECMP over
+shortest paths); between neighboring routers that is the direct link.
+Large flows keep using Spraypoint unchanged.
+The bypass adds no links and does not change Spraypoint's tables, it
+is a separate lane on the same wires.
