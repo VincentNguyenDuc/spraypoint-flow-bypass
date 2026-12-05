@@ -72,10 +72,12 @@ def save(figure, name):
     print(f"wrote figures/{name}.pdf")
 
 
-def write_table(name, header, rows, align, groups=None):
+def write_table(name, header, rows, align, groups=None, top=None):
     """A booktabs tabular.  rows are lists of cell strings; groups is a list of row indices
-    before which a \\midrule goes, to separate blocks."""
-    lines = [f"\\begin{{tabular}}{{@{{}}{align}@{{}}}}", "\\toprule", " & ".join(header) + " \\\\", "\\midrule"]
+    before which a \\midrule goes, to separate blocks; top is extra header lines above
+    header, such as column groups."""
+    lines = [f"\\begin{{tabular}}{{@{{}}{align}@{{}}}}", "\\toprule", *(top or []),
+             " & ".join(header) + " \\\\", "\\midrule"]
     for i, row in enumerate(rows):
         if groups and i in groups and i > 0:
             lines.append("\\midrule")
@@ -181,10 +183,15 @@ def load_sweep():
         at = drops.xs(load, level="load")
         cells = [f"{load:g}"]
         for kind in ["fabric", "downlink"]:
-            cells.append(" $\\to$ ".join(f"{at.loc[kind, mode] / 1000:.1f}" for mode in MODES))
-        cells.append(" $\\to$ ".join(pct(100 * at.loc["downlink", mode] / at[mode].sum(), 0) for mode in MODES))
+            cells += [f"{at.loc[kind, mode] / 1000:.1f}" for mode in MODES]
+        cells += [pct(100 * at.loc["downlink", mode] / at[mode].sum(), 0) for mode in MODES]
         rows.append(cells)
-    write_table("uniform-drops", ["Load", "Fabric (k)", "To hosts (k)", "To hosts, share"], rows, "rccc")
+    # Each quantity gets a without and a with column under one heading.
+    groups = ["Fabric (k)", "To hosts (k)", "To hosts, share"]
+    top = [" & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{g}}}" for g in groups) + " \\\\",
+           "".join(f"\\cmidrule(lr){{{2 * i + 2}-{2 * i + 3}}}" for i in range(len(groups)))]
+    write_table("uniform-drops", ["Load"] + ["Without", "With"] * len(groups), rows,
+                "r" * 7, top=top)
 
 
 # ---------------------------------------------------------------------------------------

@@ -46,10 +46,8 @@ what to expect and why.
 \paragraph{Simulated network.}
 The simulated fabric has $n = 256$ routers of degree $d = 16$, each
 with 4 hosts; the paper's 1{,}000-router fabric is too large to
-simulate at packet level for many runs.
-The smaller network keeps the paper's path-length distribution and
-its share of neighboring router pairs (6\%), but not its number of
-shortest paths per pair (\secref{sec:models}).
+simulate at packet level for many runs, so we cover it with the
+flow-level checker.
 Links run at 100\,Gbps with 500\,ns of propagation delay.
 Router queues hold 100 packets and host queues 1{,}000, and both drop
 packets when full.
@@ -83,8 +81,11 @@ For small flows: the \textbf{median} completion time, the
   1\,ms minimum RTO and retransmitted data, or at least the 10\,ms
 connection timeout), and the \textbf{clean p99} (the p99 of flows
 that did not, which is queueing alone).
+Since timeouts are inferred rather than counted, small flows larger
+than 10\,KB can be overcounted, in both modes alike.
 For large flows: each flow's \textbf{goodput}, its bytes over its
-completion time, as the mean and the slowest 1\%.
+completion time, as the mean and the slowest 1\%; with three seeds,
+changes of a few percent in the slowest 1\% are within noise.
 Under permutation traffic, the \textbf{throughput kept} per router
 pair, its large-flow goodput with the bypass over the same pair's
 without it, and its minimum over pairs, the \textbf{worst pair}.
@@ -106,38 +107,41 @@ It does this for 10 permutations on each of 3 seeds, for each $F$.
 \subsection{Models}
 \label{sec:models}
 
-The paper (§7 and Appendices E--G of~\cite{rng}) measures throughput
-by \emph{oversubscription} $r$: every router can send $1/r$ of its
-full rate at once without overloading any link.
-In the worst case, a permutation, its LP gives $r = 3.25$, and Model
-7.3 approximates it by filling the shortest paths first: with $\mu_i
-d$ the rate, in links' worth, that $s$ can send to $t$ on $i$-hop
-paths, $r = 1/\sumu \approx 3.27$, or 19.6 links' worth per
-pair.\footnote{The paper's printed $\mu_5$ formula uses the share of
-  routers in IR where the share in OR is meant; we read it as a typo,
-and our implementation uses OR.}
-Spraypoint paths take 3.61 hops on average, and each pair gets about
-$d(1 - e^{-h}) \approx 55$ edge-disjoint paths.
-We extend these to the bypass, at the paper's scale, with $F$ the
-share of each pair's bytes in small, bypassed flows.
+We extend the paper's throughput models (§7 and Appendices E--G
+of~\cite{rng}) to the bypass, at the paper's scale ($n = 1{,}000$,
+$d = 64$).
+\begin{itemize}
+  \item \emph{Oversubscription} $r$: every router can send $1/r$ of
+    its full rate at once without overloading any link; lower is
+    better.
+  \item $\mu_i d$: the rate, in links' worth, that a pair can send
+    on $i$-hop paths in the worst case, a permutation; without the
+    bypass, $r = 1/\sumu \approx 3.27$, or 19.6 links' worth per pair.
+  \item $c$: a pair's number of edge-disjoint shortest paths.
+  \item $F$: the share of each pair's bytes in small, bypassed flows.
+\end{itemize}
 
 \paragraph{Path length.}
 A bypass path is a shortest path, so its length is the graph
 distance: 6.4\% of pairs are at 1 hop, 92.2\% at 2 and 1.4\% at 3, a
 mean of 1.95 hops against Spraypoint's 3.61.
-Neighbors are only 6.4\% of pairs, which is why the bypass covers
-every pair.
 
 \paragraph{Shortest paths per pair.}
 The bypass spreads a pair's small flows over its $c$ edge-disjoint
 shortest paths.
 Neighbors have $c = 1$, the direct link.
-A 2-hop pair's shortest paths run through its common neighbors, $s
-\to \text{WP0} \to t$, which are exactly its $\mu_2$ paths; their
-number is roughly Poisson with mean $d^2/n = 4.1$, so about 6\% of
-all pairs also have $c = 1$.
+A 2-hop pair $s, t$ has one shortest path, $s \to w \to t$, for each
+common neighbor $w$; these are its $\mu_2$ paths.
+Each of $s$'s $d$ neighbors is also $t$'s with chance about $d/n$, so
+the count is roughly Poisson with mean $d^2/n = 4.1$.
+It is exactly 1 with chance $4.1\,e^{-4.1} \approx 7\%$, so about 6\%
+of all pairs also have $c = 1$: with neighbors, about 12\% of pairs
+have a single shortest path.
 
-\paragraph{Best split.}
+\paragraph{Oversubscription.}
+What the bypass costs depends on how traffic is split over paths.
+
+\emph{Best split.}
 If each pair sends $x$ links' worth, then as long as its small bytes
 fit in its shortest paths, $F x \le c$, the bypass only claims
 capacity the LP would fill first anyway; past that, the pair is
@@ -152,7 +156,7 @@ only while $F \lesssim 5\%$; above that, oversubscription grows as $F
 d$: 6.4 at $F = 10\%$, 12.8 at 20\%.
 When two single-path pairs share a link, the threshold halves, to about 2.6\%.
 
-\paragraph{ECMP.}
+\emph{ECMP.}
 Switches split traffic evenly whatever the load, so bypass traffic
 adds to Spraypoint's own uneven load rather than filling room an LP
 would have cleared.

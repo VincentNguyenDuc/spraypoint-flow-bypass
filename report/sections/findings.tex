@@ -3,24 +3,22 @@
 
 \textbf{In short:} H1 holds; H2 depends on the traffic; H3 we argue
 but did not measure.
-The bypass cuts small flows' latency at every load, mostly through
-the 94\% of small flows that run between routers that aren't neighbors.
+The bypass cuts small flows' latency at every load.
 Under uniform traffic it costs nothing, and large flows even get
-faster; under a permutation, the worst case, it has a sharp
-crossover, and the pairs with a single shortest path pay.
-Each bypass run below carries the same flows as its baseline run, so
-every change is the same flows routed differently.
+faster; under a permutation, the worst case, it hurts once the fabric
+fills, and the pairs with a single shortest path pay.
+Each bypass run carries the same flows as its baseline run, so every
+change is the same flows routed differently.
 
 \subsection{H1: shorter paths, faster small flows}
 \label{sec:h1}
 
 \paragraph{Why not raw p99.}
-A small flow that waits for the 1\,ms RTO takes about 100 times
-longer than one that doesn't, and about 1\% of small flows do, so the
-raw p99 jumps between about 50\,$\mu$s and 1\,ms as the timeout rate
-crosses 1\%: the bypass's 22$\times$ gain between neighbors
-(\autoref{tab:uniform-h1}) is really a timeout rate falling below 1\%.
-We report the two separately.
+About 1\% of small flows wait for a 1\,ms retransmission timeout, a
+hundred times longer than a normal small flow, so the raw p99 jumps
+between tens of microseconds and a millisecond depending on whether
+slightly more or fewer than 1\% time out (\autoref{tab:uniform-h1}).
+We therefore report the timeout rate and the clean p99 separately.
 
 \begin{table*}[t]
   \centering
@@ -33,14 +31,15 @@ We report the two separately.
 \end{table*}
 
 \paragraph{Shorter paths, faster flows.}
-Between neighbors the bypass takes every small flow over the direct
-link: 1.00 hops instead of 3.30.
-The median FCT drops by a third to almost half at every load, from
-16.9 to 9.3\,$\mu$s at load 0.5 (\autoref{fig:uniform-latency}),
-because each hop removed is a queue and a store-and-forward delay removed.
-Queueing alone, the clean p99, falls 14--34\%, and the share of flows
-that time out falls by a third to two thirds (1.32\% to 0.65\% at load 0.5).
-The gain holds at every load up to 0.9.
+In \autoref{fig:uniform-latency}, the bypass (orange) is below the
+baseline (blue) at every load, in both the median (top) and the share
+of flows that time out (bottom).
+Between neighbors, it replaces a path of about three hops with the
+direct link and nearly halves the median; for other pairs, paths
+shorten from about 3.6 to 2.4 hops and the median falls by about a
+quarter.
+Each hop removed is a queue removed, so fewer flows lose packets and
+wait for a timeout.
 
 \begin{figure}[t]
   \centering
@@ -51,52 +50,47 @@ The gain holds at every load up to 0.9.
 \end{figure}
 
 \paragraph{Pairs that aren't neighbors.}
-Only 6.3\% of small flows run between neighbors; the other 94\% gain
-too, since the bypass covers every pair: their paths shorten from
-3.64 to 2.36 hops, their median drops 24\% and
-their timeouts 32\% at load 0.5 (\autoref{tab:uniform-h1}).
-Per flow this is about half the neighbors' gain, but across all small
-flows it is most of it: the share of small flows that time out falls
-from 1.38\% to 0.92\%, and a neighbor-only bypass would have captured
-about a tenth of that.
-We implemented such an \emph{adjacent bypass} and set it aside: it
-gives neighbors the same path as the shortest-path bypass, and is no
-safer, since neighbors are single-path pairs, the ones that overload first.
+Neighbors gain the most per flow, but they carry only 6\% of small
+flows; the other 94\% gain less each, but together they account for
+most of the gain.
+We implemented an \emph{adjacent bypass}, for neighbors only, and set
+it aside: it would miss most of the gain, and it is no safer, since
+neighbors are single-path pairs, the ones that overload first.
 
 \paragraph{Where packets drop.}
-The bypass shortens only the fabric part of a path; the last hop, from
-the destination's router down to its host, stays.
-With 4 hosts per router that last hop is busier than the fabric:
-offered load is a share of the host links, and mean fabric
-utilization reaches only 0.70 at load 0.9.
-From load 0.3 up, the bypass cuts drops on fabric ports by 20--27\%,
-but drops on routers' ports down to their hosts stay the same or rise
-by up to 15\%, so they become almost half of all drops at load 0.9
-(\autoref{tab:uniform-drops}).
-This is why the gain shrinks as load rises: neighbors' timeouts fall
-by 51\% at load 0.5 but by 35\% at 0.9.
+The bypass shortens only the fabric part of a path, not the last hop
+from the destination's router down to its host.
+\autoref{tab:uniform-drops} shows the effect: with the bypass, drops
+in the fabric fall from load 0.3 up, but drops on the last hop do not,
+and by load 0.9 they are almost half of all drops.
+So at high load the bypass removes a shrinking share of the
+drops, and its relative gain shrinks.
+This last-hop bottleneck is a flaw in our setup that we could have
+avoided: the paper's design gives each router as many server links as
+fabric links~\cite{rng}, while ours gives it 4 for 16, so our fabric
+is less busy than the last hop.
+With 16 hosts per router, the fabric, where the bypass acts, would
+fill first.
 
 \begin{table}[t]
   \centering
   \small
   \input{tables/uniform-drops}
-  \caption{Where packets drop under uniform traffic, without
-    $\to$ with the bypass: mean drops per run, in thousands, on fabric
-    ports and on routers' ports down to their hosts (\emph{to hosts}),
-  and the share of all drops on the latter.}
+  \caption{Where packets drop under uniform traffic, without and with
+    the bypass: mean drops per run, in thousands, on fabric ports and
+    on routers' ports down to their hosts (\emph{to hosts}), and the
+  share of all drops on the latter.}
   \label{tab:uniform-drops}
 \end{table}
 
 \subsection{H2 under uniform traffic: no cost}
 \label{sec:h2-uniform}
 
-Under uniform traffic large flows get \emph{faster} with the bypass,
-and more so the more bytes it moves: their mean goodput rises 2.0\%
-with the default workload at load 0.5.
-Shorter paths mean the same bytes occupy fewer links (mean fabric
-utilization falls from 0.46 to 0.41 at $F$ = 31\%), and each pair's
-small flows are a trickle, so concentrating them on shortest paths
-creates no hotspot; it only frees capacity.
+Under uniform traffic the bypass costs nothing; large flows even get
+\emph{faster}.
+Shorter paths carry the same bytes over fewer links, and each pair's
+small flows are a trickle, so putting them on shortest paths creates
+no hotspot; it only frees capacity.
 
 \begin{figure*}[t]
   \centering
@@ -117,41 +111,29 @@ creates no hotspot; it only frees capacity.
 \end{figure*}
 
 \paragraph{More bytes in small flows, and published workloads.}
-Raising $F$ to 31\% and 47\%, with 50 and 100\,KB small flows,
-changes neither the latency gain nor the absence of cost
-(\autoref{fig:uniform-workloads}): small flows' timeouts fall by a
-quarter to two fifths and their clean p99 by 10--15\%, and large
-flows' mean goodput rises in step with $F$, by up to 17.6\%.
-With the WebSearch~\cite{dctcp} and Hadoop~\cite{fbdc} flow
-sizes~\cite{hpcc}, the gain holds at every cutoff (timeouts fall
-9--38\%, clean p99 2--19\%), and large flows' mean goodput changes by
-less than 1\% while $F \le 8\%$.
-Their slowest 1\% moves by $-6$\% to $+27$\% with no consistent sign,
-since a few multi-megabyte flows decide it.
-Across every uniform setting, comparing each class of small flows in
-each setting and seed with its own baseline, the bypass lowered the
-timeout rate in 157 of 174 comparisons, the exceptions being where
-timeouts are rare (load 0.1, and 100\,KB small flows at load 0.3) or
-small flows few (WebSearch), and the clean p99 in every comparison
-outside WebSearch.
+\autoref{fig:uniform-workloads} shows every uniform workload, one per
+row, with better to the right in all three panels.
+Every dot is at or right of zero: with every workload and at every
+load, small flows time out less and wait less in queues.
+In the right panel, large flows gain more the more bytes the bypass
+carries, most with 100\,KB small flows; with the published flow sizes,
+large flows barely change unless the cutoff is as large as 1\,MB.
+The slowest 1\% of large flows, not shown, moves either way without a
+pattern, since a few multi-megabyte flows decide it.
 
 \subsection{H2 under worst-case traffic: a crossover}
 \label{sec:h2-perm}
 
 Under a permutation the bypass does pay.
-At load 0.1 small flows still gain (clean p99 down 10--20\%); from
-load 0.3, it hurts them and the slowest large flows.
 
 \paragraph{Small flows between neighbors.}
 All of a neighboring pair's small flows now share one direct link,
 and in a permutation that pair carries all of its routers' traffic.
-At load 0.3 and $F$ = 8.3\%, neighbors' timeouts nearly double, from
-0.62\% to 1.12\%, and at load 0.4 and $F$ = 30\% they rise from 1.5\%
-to 9.5\% (\autoref{fig:permutation-timeouts}).
-Other pairs, which often have several shortest paths, suffer less (up
-to 1.2\% $\to$ 4.6\%).
-Over all permutation settings, seeds and both classes of small flows,
-the bypass raised the timeout rate in 66 of 72 comparisons.
+In \autoref{fig:permutation-timeouts} the two lines match at low
+load, but from load 0.3 neighbors time out more often with the bypass,
+and the gap grows with load and with $F$: at the worst setting, about
+six times as often.
+Other pairs, which often have several shortest paths, suffer less.
 
 \begin{figure*}[t]
   \centering
@@ -163,17 +145,16 @@ the bypass raised the timeout rate in 66 of 72 comparisons.
 \end{figure*}
 
 \paragraph{Large flows, and who pays.}
-Large flows' mean goodput still rises slightly, 0.4--1.2\%, because
-most pairs have many shortest paths and gain the same freed capacity
-as under uniform traffic.
-The slowest 1\% shows the cost: they lose 6--7\% at $F$ = 8.3\%,
-17--35\% at 20\%, and 39--76\% at 30\%.
-The losers are the pairs the models single out, those with one
-shortest path ($c = 1$).
-At $F$ = 30\% and load 0.4, neighbors keep 93\% of their large-flow
-throughput on average and the worst neighbor pair 68\%; 2-hop pairs
-with $c = 1$ keep 98\%, the worst 63\%; pairs with $c \ge 3$ and
-pairs 3 or more hops apart keep 103--104\% (\autoref{fig:permutation-pairs}).
+On average large flows still gain slightly: most pairs have several
+shortest paths and get the same freed capacity as under uniform
+traffic.
+The cost falls on a few pairs, and \autoref{fig:permutation-pairs}
+shows which: those with a single shortest path, the pairs the models
+single out.
+Their worst pair (open dots) loses about a third of its throughput,
+while pairs with three or more shortest paths gain on average.
+The slowest 1\% of large flows loses more as $F$ grows, up to three
+quarters of its throughput at $F$ = 30\%.
 
 \begin{figure}[t]
   \centering
@@ -189,17 +170,12 @@ pairs 3 or more hops apart keep 103--104\% (\autoref{fig:permutation-pairs}).
 \label{sec:models-vs-sim}
 
 \paragraph{Flow level.}
-At the paper's scale both models match the checker
-(\autoref{fig:model-throughput}).
-The best split keeps all of its throughput up to $F$ = 5\% (98\%
-measured), then drops to 49\% at 10\%, as $\max(1/\sumu, fd/c)$
-predicts, within 1--3 points everywhere.
-ECMP pays from the first percent, 96\% kept at $F$ = 1\% and 81\% at
-5\%, and its model is within 1 point of the checker up to 10\% and 4
-points at 30\%.
-On our 256-router network both models are optimistic, since many
-single-path pairs share a link: ECMP keeps 71\% at $F$ = 30\% rather
-than the predicted 87\%.
+\autoref{fig:model-throughput} compares the models with the checker.
+At the paper's scale (left) both track it closely: the best split
+keeps everything up to $F \approx 5\%$, as $\max(1/\sumu, Fd/c)$
+predicts, then falls fast, while ECMP pays from the first percent.
+On our network (right) both models are optimistic, because many
+single-path pairs share a link, which the models ignore.
 
 \begin{figure}[t]
   \centering
@@ -213,21 +189,21 @@ than the predicted 87\%.
 \end{figure}
 
 \paragraph{When the cost starts.}
-With 4 hosts per router, the busiest link fills at load $L^* =
-(d/4)/r$, for the checker's ECMP oversubscription $r$ on the
-permutation ns-3 runs.
-Without the bypass $L^* = 0.40$; the bypass lowers it to 0.37, 0.33
-and 0.28 at $F$ = 8.3, 20 and 30\%, and the slowest large flows lose
-most past it: at $F$ = 20\%, 17\% at load 0.3 and 35\% at 0.4.
-The cost starts a little before $L^*$, as expected when a few hashed
-flows load links less evenly than a fluid split.
+The checker also predicts the load at which the busiest link fills,
+$L^* = (d/4)/r$, from its ECMP oversubscription $r$ on the permutation
+ns-3 runs.
+Without the bypass $L^* = 0.40$, and the bypass lowers it as $F$
+grows, to 0.28 at $F$ = 30\%.
+In ns-3 the slowest large flows lose most past $L^*$, and the cost
+starts a little before it, as expected when a few hashed flows load
+links less evenly than a fluid split.
 
 \paragraph{How much the worst pair keeps.}
-At load 0.4, nearest saturation, the worst pair in each ns-3 run
-keeps 89\%, 81\% and 69\% of its large-flow throughput at $F$ = 8.3,
-20 and 30\%, against the checker's 93\%, 82\% and 69\% for the same
-permutation (\autoref{fig:model-vs-ns3}).
-At lower loads ns-3 keeps more, as it should below saturation.
+\autoref{fig:model-vs-ns3} compares the worst pair in ns-3 with the
+checker's prediction for the same permutation.
+At load 0.4, nearest saturation, ns-3 follows the checker within a few
+points; at lower loads the worst pair keeps more, as it should below
+saturation.
 
 \begin{figure}[t]
   \centering
@@ -240,11 +216,12 @@ At lower loads ns-3 keeps more, as it should below saturation.
 \end{figure}
 
 \paragraph{What the models miss.}
-So the models predict who pays, when, and how much the worst pair keeps.
-But they predict throughput, and the first cost ns-3 shows is
-latency: at $F$ = 8.3\% and load 0.4, where the slowest large flows
-lose only 7\%, small flows between neighbors time out twice as often
-with the bypass (1.8\% $\to$ 3.9\%).
+So the models predict who pays, when, and how much the worst pair
+keeps.
+But they predict throughput, and the first cost ns-3 shows is latency:
+at the lowest $F$, where the slowest large flows lose little,
+neighbors already time out about twice as often
+(\autoref{fig:permutation-timeouts}, left).
 Their direct link is a single queue, and short bursts overflow it
 before any link is overloaded on average.
 
@@ -252,26 +229,17 @@ before any link is overloaded on average.
 \label{sec:h3}
 
 Spraypoint uses two kinds of router memory (§5 of~\cite{rng}):
-longest-prefix-match memory, which maps a destination to an ECMP group
-and is plentiful, and ECMP memory, which maps a group to its next hops
-and is scarce.
-The paper puts current switches' tables outside longest-prefix match
-at 4--16K entries (§3), and sizes Spraypoint to fit: with $h = 2$ it
-needs about $nh = 2{,}000$ next hops, one group per destination, or
-$h d^h \approx 8{,}000$ with every possible group predefined.
+plentiful longest-prefix-match memory, which maps a destination to an
+ECMP group, and scarce ECMP memory, which holds each group's next hops.
+The paper sizes Spraypoint to fit switches with 4--16K ECMP entries.
 The bypass adds one group per destination router, holding the
-neighbors one hop closer to it.
-At the paper's scale a 2-hop destination has 4.1 such neighbors on
-average, so each router needs 999 groups with about 4{,}600 next hops,
-by our count from the routing tables.
-Since the groups differ in size and almost never repeat, predefining
-them does not help.
-That fits a 16K switch alongside either Spraypoint layout, but not a
-4K one, and it takes memory that would otherwise allow a larger $h$.
+neighbors one hop closer to it: at the paper's scale, about 4{,}600
+next hops per router by our count, between Spraypoint's own two
+layouts.
+That fits a 16K switch but not a 4K one, and it takes memory that
+would otherwise allow a larger $h$.
 Choosing the table differs too: Spraypoint chooses by ingress port,
-with one table for server-facing ports and one for fabric-facing ports,
-while the bypass chooses by DSCP mark on every port, which takes a
-policy-based-routing rule rather than more forwarding state.
+the bypass by DSCP mark, which takes a policy-based-routing rule.
 The lookup itself is destination-based, with no per-flow state, so a
 switch could plausibly make it in its normal pipeline pass.
 We did not compile or measure it, and the simulator models no switch
@@ -279,27 +247,16 @@ processing delay.
 
 \subsection{Is the safe region realistic?}
 
-At the paper's scale the bypass is free in the worst case only up to
-$F \approx 5\%$, and only with the best split; under ECMP it costs
-4\% of worst-case throughput at $F$ = 1\% and 19\% at 5\%.
-In the published workloads, small flows carry $F$ = 0.04\%, 1.0\% and
-5.0\% of WebSearch's bytes at cutoffs of 10\,KB, 100\,KB and 1\,MB,
-and 0.48\%, 7.9\% and 31.6\% of Hadoop's.
-So a 10\,KB cutoff is safe for both by any measure; a 100\,KB cutoff
-is inside the threshold for WebSearch but past it for Hadoop; a 1\,MB
-cutoff is at it for WebSearch and far past it for Hadoop.
+At the paper's scale the bypass is free in the worst case only while
+small flows carry a few percent of the bytes, and only with the best
+split; under ECMP it costs throughput from the first percent
+(\autoref{fig:model-throughput}).
+Whether real traffic stays in that region depends on the cutoff: with
+a 10\,KB cutoff, small flows carry under 1\% of the bytes in both
+published workloads, but with a 1\,MB cutoff Hadoop's carry almost a
+third.
 These are averages; services that exchange mostly small messages can
 have pairs far above them.
-
-\paragraph{Limits.}
-Our fabric is a quarter of the paper's in degree, and the bypass's
-worst case is milder on it (at $F$ = 10\%, ECMP keeps 92\% of
-worst-case throughput on our network but 68\% at the paper's scale),
-so the simulation understates the cost at scale, which only the checker covers.
-Timeouts are inferred rather than counted, which can overcount them
-for small flows larger than 10\,KB, in both modes alike.
-Three seeds cannot resolve changes of a few percent in the slowest
-1\% of large flows.
 
 \paragraph{Takeaway.}
 The bypass is a good default for traffic that spreads over many
