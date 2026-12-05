@@ -1,8 +1,8 @@
 \section{Findings}
 \label{sec:findings}
 
-\textbf{In short:} H1 and H3 hold; H2 depends on the traffic; H4 we
-argue but did not measure.
+\textbf{In short:} H1 holds; H2 depends on the traffic; H3 we argue
+but did not measure.
 The bypass cuts small flows' latency at every load, mostly through
 the 94\% of small flows that run between routers that aren't neighbors.
 Under uniform traffic it costs nothing, and large flows even get
@@ -50,6 +50,19 @@ The gain holds at every load up to 0.9.
   \label{fig:uniform-latency}
 \end{figure}
 
+\paragraph{Pairs that aren't neighbors.}
+Only 6.3\% of small flows run between neighbors; the other 94\% gain
+too, since the bypass covers every pair: their paths shorten from
+3.64 to 2.36 hops, their median drops 24\% and
+their timeouts 32\% at load 0.5 (\autoref{tab:uniform-h1}).
+Per flow this is about half the neighbors' gain, but across all small
+flows it is most of it: the share of small flows that time out falls
+from 1.38\% to 0.92\%, and a neighbor-only bypass would have captured
+about a tenth of that.
+We implemented such an \emph{adjacent bypass} and set it aside: it
+gives neighbors the same path as the shortest-path bypass, and is no
+safer, since neighbors are single-path pairs, the ones that overload first.
+
 \paragraph{Where packets drop.}
 The bypass shortens only the fabric part of a path; the last hop, from
 the destination's router down to its host, stays.
@@ -73,21 +86,6 @@ by 51\% at load 0.5 but by 35\% at 0.9.
   and the share of all drops on the latter.}
   \label{tab:uniform-drops}
 \end{table}
-
-\subsection{H3: reach}
-\label{sec:h3}
-
-Only 6.3\% of small flows run between neighbors.
-The bypass reaches the other 94\% because it covers every pair: their
-paths shorten from 3.64 to 2.36 hops, their median drops 24\% and
-their timeouts 32\% at load 0.5 (\autoref{tab:uniform-h1}).
-Per flow this is about half the neighbors' gain, but across all small
-flows it is most of it: the share of small flows that time out falls
-from 1.38\% to 0.92\%, and a neighbor-only bypass would have captured
-about a tenth of that.
-We implemented such an \emph{adjacent bypass} and set it aside: it
-gives neighbors the same path as the shortest-path bypass, and is no
-safer, since neighbors are single-path pairs, the ones that overload first.
 
 \subsection{H2 under uniform traffic: no cost}
 \label{sec:h2-uniform}
@@ -251,14 +249,32 @@ with the bypass (1.8\% $\to$ 3.9\%).
 Their direct link is a single queue, and short bursts overflow it
 before any link is overloaded on average.
 
-\subsection{H4: cost on a switch}
-\label{sec:h4}
+\subsection{H3: cost on a switch}
+\label{sec:h3}
 
-The bypass adds a DSCP classification and a shortest-path ECMP table
-with up to $n - 1$ destination entries per router, whose groups
-compete with Spraypoint's for ECMP memory (§7.4 of~\cite{rng}).
-It is a destination-based override, not per-flow state, so a switch
-could plausibly make the decision in its normal pipeline pass.
+Spraypoint uses two kinds of router memory (§5 of~\cite{rng}):
+longest-prefix-match memory, which maps a destination to an ECMP group
+and is plentiful, and ECMP memory, which maps a group to its next hops
+and is scarce.
+The paper puts current switches' tables outside longest-prefix match
+at 4--16K entries (§3), and sizes Spraypoint to fit: with $h = 2$ it
+needs about $nh = 2{,}000$ next hops, one group per destination, or
+$h d^h \approx 8{,}000$ with every possible group predefined.
+The bypass adds one group per destination router, holding the
+neighbors one hop closer to it.
+At the paper's scale a 2-hop destination has 4.1 such neighbors on
+average, so each router needs 999 groups with about 4{,}600 next hops,
+by our count from the routing tables.
+Since the groups differ in size and almost never repeat, predefining
+them does not help.
+That fits a 16K switch alongside either Spraypoint layout, but not a
+4K one, and it takes memory that would otherwise allow a larger $h$.
+Choosing the table differs too: Spraypoint chooses by ingress port,
+with one table for server-facing ports and one for fabric-facing ports,
+while the bypass chooses by DSCP mark on every port, which takes a
+policy-based-routing rule rather than more forwarding state.
+The lookup itself is destination-based, with no per-flow state, so a
+switch could plausibly make it in its normal pipeline pass.
 We did not compile or measure it, and the simulator models no switch
 processing delay.
 

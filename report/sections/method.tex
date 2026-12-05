@@ -9,7 +9,7 @@
     \toprule
     Question & Tests & Traffic & Load & $f$ & Details \\
     \midrule
-    Does the gain hold as the fabric fills? & H1, H3 & Uniform
+    Does the gain hold as the fabric fills? & H1 & Uniform
     & 0.1--0.9 & 8.3\% & --- \\
     Does bypassing more bytes cost anything? & H2 & Uniform
     & 0.3--0.7 & 8.3--47\% & 10--100\,KB small flows; 95\% of flows small \\
@@ -132,8 +132,8 @@ share of each pair's bytes in small, bypassed flows.
 A bypass path is a shortest path, so its length is the graph
 distance: 6.4\% of pairs are at 1 hop, 92.2\% at 2 and 1.4\% at 3, a
 mean of 1.95 hops against Spraypoint's 3.61.
-Neighbors are only 6.4\% of pairs, so reaching most small flows means
-covering every pair (H3).
+Neighbors are only 6.4\% of pairs, which is why the bypass covers
+every pair.
 
 \paragraph{Shortest paths per pair.}
 The bypass spreads a pair's small flows over its $c$ edge-disjoint

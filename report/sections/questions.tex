@@ -8,7 +8,7 @@
   outweigh the gain?}
 \end{quote}
 
-We break this into four hypotheses:
+We break this into three hypotheses:
 \begin{description}[leftmargin=2.5em,style=nextline]
   \item[H1 (latency)]
     The bypass cuts small flows' FCT tail, most between neighbors,
@@ -18,11 +18,8 @@ We break this into four hypotheses:
     small flows' share of bytes or the load grows, direct links
     become hotspots and past a crossover the bypass makes things
     worse (\secref{sec:h2-uniform}, \secref{sec:h2-perm}).
-  \item[H3 (reach)]
-    Only about $d/(n-1)$ of router pairs are neighbors, so reaching
-    most small flows means covering every pair, which raises the
-    hotspot risk (\secref{sec:h3}).
-  \item[H4 (overhead)]
-    A switch pays one extra table lookup, negligible next to queueing
-    (\secref{sec:h4}).
+  \item[H3 (overhead)]
+    A switch pays one extra table lookup, negligible next to queueing,
+    and a second set of ECMP groups, which must fit in its scarce ECMP
+    memory alongside Spraypoint's (\secref{sec:h3}).
 \end{description}
