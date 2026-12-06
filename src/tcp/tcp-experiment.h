@@ -45,6 +45,7 @@ struct TcpExperimentConfig
     double hotspotFraction{0.9};
     uint32_t incastDestination{0};
     uint32_t incastFanIn{0};
+    double activeFraction{1}; // clique, hubs, and matchings: the share of routers taking part
     uint32_t smallBytes{10000};
     uint32_t largeBytes{1000000};
     double smallFraction{0.9};  // fraction of flows, not of bytes, that are small

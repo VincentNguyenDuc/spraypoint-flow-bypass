@@ -2,7 +2,9 @@
 
 #include "spraypoint/hash.h"
 #include "spraypoint/matching.h"
+#include "spraypoint/router-traffic.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -168,6 +170,113 @@ CheckRouterPermutation()
         Expect("router permutation reaches every listener destination",
                pattern.MaximumFlows() == uint64_t{hosts} * 55535);
     }
+}
+
+// clique, hubs, and matchings: the paper's patterns between routers (§9.3).
+void
+CheckRouterTraffic()
+{
+    constexpr uint32_t routers = 20;
+    constexpr uint32_t hostsPerRouter = 3;
+    constexpr uint32_t hosts = routers * hostsPerRouter;
+    constexpr uint64_t seed = 561;
+    for (const std::string name : {"clique", "hubs", "matchings"})
+    {
+        for (const double active : {0.05, 0.25, 0.5, 1.0})
+        {
+            const rng::RouterTraffic traffic(rng::RouterTraffic::ParseKind(name),
+                                             routers,
+                                             active,
+                                             seed + 1000);
+            rng::TrafficPattern pattern(
+                hosts,
+                {.pattern = name, .routers = routers, .seed = seed, .activeFraction = active});
+
+            // The paper's normalization: the busiest routers send and receive at full
+            // rate, and every pair with traffic carries the same demand.
+            std::vector<double> sent(routers, 0), received(routers, 0);
+            std::vector<double> demand(routers * routers, 0);
+            double total = 0;
+            for (const auto& d : traffic.Demands())
+            {
+                sent[d.source] += d.amount;
+                received[d.destination] += d.amount;
+                demand[d.source * routers + d.destination] = d.amount;
+                total += d.amount;
+                Expect("router demands are equal", d.amount == traffic.Demands()[0].amount);
+            }
+            const double busiest = std::max(*std::max_element(sent.begin(), sent.end()),
+                                            *std::max_element(received.begin(), received.end()));
+            Expect("busiest router at full rate", std::abs(busiest - 1) < 1e-12);
+            Expect("total share is the demand per router",
+                   std::abs(traffic.TotalShare() - total / routers) < 1e-12);
+            Expect("load share is the total share", pattern.LoadShare() == traffic.TotalShare());
+            const auto receivers = name == "hubs" ? routers : traffic.Active().size();
+            Expect("router traffic listener capacity",
+                   pattern.MaximumFlows() == uint64_t{receivers} * hostsPerRouter * 55535);
+
+            // Flows follow the demands: only pairs with demand, and each router sends
+            // and receives its share of the total.
+            std::mt19937_64 random(rng::Key(seed, 0xf10, 0xb07));
+            std::vector<double> flowsFrom(routers, 0), flowsTo(routers, 0);
+            constexpr unsigned int flows = 200000;
+            for (unsigned int flow = 0; flow < flows; ++flow)
+            {
+                const auto pair = pattern.Select(random);
+                const auto s = pair.sourceHost / hostsPerRouter;
+                const auto t = pair.destinationHost / hostsPerRouter;
+                Expect("router traffic endpoints in range",
+                       pair.sourceHost < hosts && pair.destinationHost < hosts);
+                Expect("router traffic only between pairs with demand",
+                       demand[s * routers + t] > 0);
+                ++flowsFrom[s];
+                ++flowsTo[t];
+            }
+            for (uint32_t router = 0; router < routers; ++router)
+            {
+                Expect("router traffic sources follow demand",
+                       std::abs(flowsFrom[router] / flows - sent[router] / total) < 0.005);
+                Expect("router traffic destinations follow demand",
+                       std::abs(flowsTo[router] / flows - received[router] / total) < 0.005);
+            }
+        }
+    }
+
+    // At a = 1, matchings are router-permutation's pairs, and clique is all pairs.
+    const rng::RouterTraffic matchings(rng::RouterTrafficKind::MATCHINGS,
+                                       routers,
+                                       1.0,
+                                       seed + 1000);
+    const auto partners = rng::RandomMatching(routers, seed + 1000);
+    for (const auto& d : matchings.Demands())
+    {
+        Expect("full matchings are RandomMatching", partners[d.source] == d.destination);
+    }
+    Expect("full matchings cover every router", matchings.Demands().size() == routers);
+    const rng::RouterTraffic clique(rng::RouterTrafficKind::CLIQUE, routers, 1.0, seed + 1000);
+    Expect("full clique is uniform",
+           clique.Demands().size() == routers * (routers - 1) && clique.TotalShare() == 1);
+    const rng::RouterTraffic hubs(rng::RouterTrafficKind::HUBS, routers, 1.0, seed + 1000);
+    Expect("all hubs is uniform",
+           hubs.Demands().size() == routers * (routers - 1) &&
+               std::abs(hubs.TotalShare() - 1) < 1e-12);
+    Expect(
+        "small fractions keep a working minimum",
+        rng::RouterTraffic(rng::RouterTrafficKind::CLIQUE, routers, 0.01, seed).Active().size() ==
+                2 &&
+            rng::RouterTraffic(rng::RouterTrafficKind::HUBS, routers, 0.01, seed).Active().size() ==
+                1);
+
+    for (const double value : {0.0, -0.1, 1.5, std::numeric_limits<double>::quiet_NaN()})
+    {
+        Reject("invalid active fraction", [value] {
+            rng::TrafficPattern pattern(
+                hosts,
+                {.pattern = "clique", .routers = routers, .activeFraction = value});
+        });
+    }
+    Reject("router traffic needs equal host counts",
+           [] { rng::TrafficPattern pattern(61, {.pattern = "hubs", .routers = routers}); });
 }
 
 void
@@ -401,6 +510,7 @@ main()
     CheckUniformCompatibility();
     CheckPermutation();
     CheckRouterPermutation();
+    CheckRouterTraffic();
     CheckHotspot();
     CheckIncast();
     CheckPairing();

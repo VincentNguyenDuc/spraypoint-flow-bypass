@@ -61,6 +61,8 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 | `11-hadoop` | H2 on a published workload | uniform | the same cutoffs; load 0.3–0.7 | 561–563 | Hadoop flow sizes |
 | `12-small-size-extended` | H2 with larger small flows still | uniform | 200 or 500 KB small flows (F 64%, 82%); load 0.3–0.7 | 561–563 | as `09-small-size` |
 | `13-all-bypassed` | H2 with every flow bypassed | uniform | load 0.3–0.7 | 561–563 | bypass only: every flow counts as small (F = 100%); `03-load-sweep-baseline` is its baseline |
+| `14-pattern-model` | the bypass under the paper's traffic patterns (§9.3), at flow level | clique, hubs, matchings | active fraction a 5–100%; F 0–100%; at 256 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model`, ECMP only, 100 matrices per pattern and a |
+| `15-patterns` | H2 between uniform and permutation traffic | clique, hubs, matchings | active fraction a 10, 30, 50%; load 0.3–0.9 | 561–563 | F = 30% (47.6 KB small flows); load is the active routers' hosts' |
 
 Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 03–07 from batch `remote/2026-11-20_150340_453fe48`, Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`, and 12–13 from `remote/2026-12-05_130000_34e7a9a-dirty`; its `SOURCES.md` explains why they can be mixed. It also holds runs of experiments the report no longer uses (01, 02, 04, 07 and 08), whose scripts have been removed. Since results are not committed, regenerating the figures needs that folder.
 
@@ -87,6 +89,9 @@ JOBS=4 experiments/11-hadoop-bypass.sh
 JOBS=4 experiments/12-small-size-extended-baseline.sh  # larger small flows still
 JOBS=4 experiments/12-small-size-extended-bypass.sh
 JOBS=4 experiments/13-all-bypassed-bypass.sh   # every flow bypassed
+JOBS=1 experiments/14-pattern-model.sh          # the paper's traffic patterns, flow level
+JOBS=4 experiments/15-patterns-baseline.sh     # the same patterns in ns-3
+JOBS=4 experiments/15-patterns-bypass.sh
 experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py  # the report's figures and tables
 (cd report && latexmk)                         # the report PDF
 cmake --build build --target format            # format the C++ code before committing
@@ -99,7 +104,7 @@ cmake --build build --target format            # format the C++ code before comm
 - **Add a test:** create `test/<name>/` with a `CMakeLists.txt`, and add it to `test/CMakeLists.txt`.
 - **Run with other settings:** pass options to a program in `build/bin/`. `--PrintHelp` lists the options of `tcp-experiment` and `tcp-bypass`, and `--help` lists those of `spraypoint-verifier` and `bypass-model`.
 
-The simulator supports `uniform`, `permutation` (cyclic host-ID shift), `router-permutation` (seeded router partners), `hotspot`, and `incast` traffic. Each run's `flows.csv` records every flow's endpoints, size, start and finish times and data retransmissions, and `links.csv` records each port's load and drops.
+The simulator supports `uniform`, `permutation` (cyclic host-ID shift), `router-permutation` (seeded router partners), the paper's router-level `clique`, `hubs`, and `matchings` with `--activeFraction` (`src/spraypoint/router-traffic.h`, shared with `bypass-model`), `hotspot`, and `incast` traffic. Each run's `flows.csv` records every flow's endpoints, size, start and finish times and data retransmissions, and `links.csv` records each port's load and drops.
 
 ## To do
 

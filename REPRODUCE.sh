@@ -46,6 +46,9 @@ JOBS=$BIG_JOBS experiments/11-hadoop-bypass.sh
 JOBS=$BIG_JOBS experiments/12-small-size-extended-baseline.sh
 JOBS=$BIG_JOBS experiments/12-small-size-extended-bypass.sh
 JOBS=$BIG_JOBS experiments/13-all-bypassed-bypass.sh
+JOBS=1 experiments/14-pattern-model.sh
+JOBS=$BIG_JOBS experiments/15-patterns-baseline.sh
+JOBS=$BIG_JOBS experiments/15-patterns-bypass.sh
 
 if [ ! -x experiments/analysis/.venv/bin/python ]; then
     python3 -m venv experiments/analysis/.venv

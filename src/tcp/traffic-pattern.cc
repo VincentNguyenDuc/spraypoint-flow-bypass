@@ -55,6 +55,24 @@ TrafficPattern::TrafficPattern(uint32_t hosts, const TrafficPatternConfig& confi
             throw std::invalid_argument("hotspotFraction must be finite and between 0 and 1");
         }
     }
+    else if (config.pattern == "clique" || config.pattern == "hubs" ||
+             config.pattern == "matchings")
+    {
+        if (config.routers < 2 || config.routers > hosts || hosts % config.routers != 0)
+        {
+            throw std::invalid_argument(config.pattern +
+                                        " needs at least two routers with an "
+                                        "equal, positive number of hosts per router");
+        }
+        m_kind = Kind::ROUTER_TRAFFIC;
+        m_hostsPerRouter = hosts / config.routers;
+        // Matrix 0 of bypass-model's patterns, the same seed as router-permutation, so
+        // that matchings with activeFraction 1 are router-permutation's pairs.
+        m_routerTraffic.emplace(RouterTraffic::ParseKind(config.pattern),
+                                config.routers,
+                                config.activeFraction,
+                                config.seed + 1000);
+    }
     else if (config.pattern == "incast")
     {
         m_kind = Kind::INCAST;
@@ -73,7 +91,7 @@ TrafficPattern::TrafficPattern(uint32_t hosts, const TrafficPatternConfig& confi
     {
         throw std::invalid_argument("unknown pattern " + config.pattern +
                                     "; use uniform, permutation, router-permutation, "
-                                    "hotspot, or incast");
+                                    "clique, hubs, matchings, hotspot, or incast");
     }
 }
 
@@ -103,6 +121,13 @@ TrafficPattern::Select(std::mt19937_64& random)
         const auto partner = m_routerPartners[source / m_hostsPerRouter];
         std::uniform_int_distribution<uint32_t> pickLocalHost(0, m_hostsPerRouter - 1);
         return {source, partner * m_hostsPerRouter + pickLocalHost(random)};
+    }
+    if (m_kind == Kind::ROUTER_TRAFFIC)
+    {
+        const auto [source, destination] = m_routerTraffic->Select(random);
+        std::uniform_int_distribution<uint32_t> pickLocalHost(0, m_hostsPerRouter - 1);
+        const auto sourceHost = source * m_hostsPerRouter + pickLocalHost(random);
+        return {sourceHost, destination * m_hostsPerRouter + pickLocalHost(random)};
     }
     if (m_kind == Kind::HOTSPOT)
     {
@@ -143,7 +168,18 @@ TrafficPattern::MaximumFlows() const
     {
         destinations = m_hosts - m_config.hotspotHosts;
     }
+    else if (m_kind == Kind::ROUTER_TRAFFIC && m_routerTraffic->Kind() != RouterTrafficKind::HUBS)
+    {
+        // Only the active routers receive.
+        destinations = static_cast<uint32_t>(m_routerTraffic->Active().size()) * m_hostsPerRouter;
+    }
     return uint64_t{destinations} * TrafficListenerPorts::PORTS_PER_DESTINATION;
+}
+
+double
+TrafficPattern::LoadShare() const
+{
+    return m_kind == Kind::ROUTER_TRAFFIC ? m_routerTraffic->TotalShare() : 1.0;
 }
 
 uint32_t

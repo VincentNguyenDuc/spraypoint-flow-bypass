@@ -41,7 +41,8 @@ PatternConfig(const TcpExperimentConfig& config)
             .incastDestination = config.incastDestination,
             .incastFanIn = config.incastFanIn,
             .routers = config.nodes,
-            .seed = config.seed};
+            .seed = config.seed,
+            .activeFraction = config.activeFraction};
 }
 
 double
@@ -347,10 +348,14 @@ TcpExperiment::GenerateFlows()
     const double meanBytes = m_flowSizes ? m_flowSizes->Mean()
                                          : m_config.smallFraction * m_config.smallBytes +
                                                (1 - m_config.smallFraction) * m_config.largeBytes;
-    const double arrivalsPerSecond = TrafficArrivalRate(hosts, m_config.linkGbps, m_config.load, meanBytes);
+    TrafficPattern pattern(hosts, PatternConfig(m_config));
+    // Only the busiest routers' hosts offer the full load under clique, hubs, and
+    // matchings; LoadShare is 1 for every other pattern.
+    const double arrivalsPerSecond =
+        TrafficArrivalRate(hosts, m_config.linkGbps, m_config.load, meanBytes) *
+        pattern.LoadShare();
 
     std::mt19937_64 rng(Key(m_config.seed, 0xf10, 0xb07));
-    TrafficPattern pattern(hosts, PatternConfig(m_config));
     std::uniform_real_distribution<double> uniform(0.0, 1.0);
     std::exponential_distribution<double> gap(arrivalsPerSecond);
 
@@ -672,6 +677,7 @@ TcpExperiment::PrintResults(std::ostream& out) const
         << " hotspot-fraction=" << m_config.hotspotFraction
         << " incast-destination=" << m_config.incastDestination
         << " incast-fan-in=" << m_config.incastFanIn
+        << " active-fraction=" << m_config.activeFraction
         << " flow-size-cdf=" << (m_config.flowSizeCdf.empty() ? "none" : m_config.flowSizeCdf)
         << " small-threshold=" << m_smallThreshold << " link-gbps=" << m_config.linkGbps
         << " link-delay-ns=" << m_config.linkDelayNs
