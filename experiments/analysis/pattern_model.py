@@ -1,11 +1,11 @@
-"""The paper's traffic patterns in the flow-level model (14-pattern-model): the CDF over
+"""The paper's traffic patterns in the flow-level model (02-pattern-model): the CDF over
 random traffic matrices of ECMP oversubscription r, under clique, hubs, and matchings,
 with no bypass and with the shortest-path bypass at several small-byte shares S.
 
     experiments/analysis/.venv/bin/python experiments/analysis/pattern_model.py [batch dir]
 
-The batch defaults to the newest that has 14-pattern-model.  Writes, to
-14-pattern-model/analysis/ in that batch, pattern-model-n<nodes>.pdf and .png for each
+The batch defaults to the newest that has 02-pattern-model.  Writes, to
+02-pattern-model/analysis/ in that batch, pattern-model-n<nodes>.pdf and .png for each
 network, and pattern-model.csv with every matrix's r.
 """
 
@@ -22,23 +22,23 @@ from matplotlib.ticker import FixedLocator, NullLocator  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
 import common  # noqa: E402
 
-SWEEP = "14-pattern-model"
+SWEEP = "02-pattern-model"
 PATTERNS = ["clique", "hubs", "matchings"]
 PATTERN_TITLES = {"clique": "Clique", "hubs": "Hubs", "matchings": "Matchings"}
-# The active fractions f that 15-patterns runs in ns-3.
-ACTIVE = [0.1, 0.3, 0.5]
-# Small-byte shares to show: the default workload's, 15-patterns' (and 06-permutation's
+# The active fractions f that 04-patterns runs in ns-3.
+ACTIVE = [0.2, 0.5, 1.0]
+# Small-byte shares to show: the default workload's, 04-patterns' (and 03-permutation's
 # largest), and every flow bypassed.
 SHARES = [0.083, 0.3, 1.0]
 # Blue without the bypass, as in every figure; with it, S is a magnitude, so one orange
 # hue light to dark from the report's bypass orange (OKLab lightness 0.70, 0.58, 0.33).
 SERIES_COLORS = {0.0: common.MODE_COLORS["none"], 0.083: "#f47230", 0.3: "#c4511a", 1.0: "#5a2206"}
-NETWORKS = {256: "Our network: 256 routers of degree 16, 4 hosts each",
+NETWORKS = {128: "Our network: 128 routers of degree 20, 6 hosts each",
             1000: "The paper's scale: 1,000 routers of degree 64"}
-# On our network a router's 4 hosts offer at most 4/16 of its fabric rate, so the
-# busiest link fills at load 4 / r, and each ns-3 load saturates above r = 4 / load.
-FABRIC_OVER_HOSTS = {256: 16 / 4}
-NS3_LOADS = [0.3, 0.5, 0.7, 0.9]
+# On our network a router's 6 hosts offer at most 6/20 of its fabric rate, so the
+# busiest link fills at load (20/6) / r, and each ns-3 load saturates above r = (20/6) / load.
+FABRIC_OVER_HOSTS = {128: 20 / 6}
+NS3_LOADS = [0.3, 0.6, 0.9]
 
 
 def find_batch():
