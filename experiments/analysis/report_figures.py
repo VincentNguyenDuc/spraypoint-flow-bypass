@@ -217,23 +217,21 @@ def model_checks():
         checks["ecmp_r_none"] * (1 - checks["share"]) + checks["share"] * checks["degree"] / checks["min_c"])
     checks["model_ideal_kept"] = checks["model_ideal_none"] / checks["model_ideal"]
 
-    # The checker in the bypass's color, the formulas as gray references.
-    scales = [(1000, 64), (256, 16)]
-    titles = {1000: "Paper (n = 1000)", 256: "Ours (n = 256)"}
+    # The checker in the bypass's color, the formulas as gray references, at the paper's
+    # scale; the table also has ours, whichever network the batch ran.
+    scales = sorted(set(zip(checks["nodes"], checks["degree"])), reverse=True)
     color = common.MODE_COLORS["shortest"]
-    figure, axes = plt.subplots(1, 2, figsize=(COLUMN, 2.3), sharey=True)
-    for axis, (nodes, degree) in zip(axes, scales):
-        mean = checks[(checks["nodes"] == nodes)].groupby(["mode", "share"])[
-            ["ecmp_kept", "lp_kept", "model_ecmp_kept", "model_ideal_kept"]].mean()
-        data = mean.xs("shortest", level="mode")
-        axis.plot(data.index * 100, data["ecmp_kept"] * 100, color=color, label="Checker, ECMP")
-        axis.plot(data.index * 100, data["lp_kept"] * 100, color=color, linestyle="--", label="Checker, best split")
-        axis.plot(data.index * 100, data["model_ecmp_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
-                  label="ECMP model")
-        axis.plot(data.index * 100, data["model_ideal_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
-                  linestyle=":", label="Ideal model")
-        axis.set(title=titles[nodes], xlabel="S (%)", xticks=[0, 10, 20, 30])
-    axes[0].set(ylabel="Throughput kept (%)", ylim=(0, 105))
+    figure, axis = plt.subplots(figsize=(COLUMN, 2.3))
+    mean = checks[(checks["nodes"] == 1000)].groupby(["mode", "share"])[
+        ["ecmp_kept", "lp_kept", "model_ecmp_kept", "model_ideal_kept"]].mean()
+    data = mean.xs("shortest", level="mode")
+    axis.plot(data.index * 100, data["ecmp_kept"] * 100, color=color, label="Checker, ECMP")
+    axis.plot(data.index * 100, data["lp_kept"] * 100, color=color, linestyle="--", label="Checker, best split")
+    axis.plot(data.index * 100, data["model_ecmp_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
+              label="ECMP model")
+    axis.plot(data.index * 100, data["model_ideal_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
+              linestyle=":", label="Ideal model")
+    axis.set(xlabel="S (%)", xticks=[0, 10, 20, 30], ylabel="Throughput kept (%)", ylim=(0, 105))
     figure.tight_layout()
     top_legend(figure, ncol=2)
     save(figure, "model-throughput")

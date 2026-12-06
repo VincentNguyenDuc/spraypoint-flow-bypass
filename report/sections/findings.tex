@@ -170,20 +170,18 @@ quarters of its throughput at $S$ = 30\%.
 \label{sec:models-vs-sim}
 
 \paragraph{Flow level.}
-\autoref{fig:model-throughput} compares the models with the checker.
-At the paper's scale (left) both track it closely: the best split
+\autoref{fig:model-throughput} compares the models with the checker
+at the paper's scale, and both track it closely: the best split
 keeps everything up to $S \approx 5\%$, as $\max(1/\sumu, Sd/c)$
 predicts, then falls fast, while ECMP pays from the first percent.
-On our network (right) both models are optimistic, because many
-single-path pairs share a link, which the models ignore.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{model-throughput}
   \caption{Worst-case throughput kept with the bypass, against the
     small-byte share $S$: the flow-level checker under ECMP and the
-    best split, and the two models, at the paper's scale (left) and
-    ours (right).
+    best split, and the two models, at the paper's scale
+    ($n = 1{,}000$, $d = 64$).
   Averaged over 10 permutations of each of 3 seeds.}
   \label{fig:model-throughput}
 \end{figure}
