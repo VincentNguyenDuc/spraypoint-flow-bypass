@@ -5,29 +5,27 @@
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}llllll@{}}
+  \begin{tabular}{@{}lllllll@{}}
     \toprule
-    Question & Tests & Traffic & Load & $S$ & Details \\
+    & Question & Tests & Traffic & $f$ & Load & $S$ \\
     \midrule
-    Does the gain hold as the fabric fills? & H1 & Uniform
-    & 0.1--0.9 & 8.3\% & --- \\
-    Does bypassing more bytes cost anything? & H2 & Uniform
-    & 0.3--0.7 & 8.3, 31, 47\% & 50 and 100\,KB small flows \\
-    Does that hold with published flow sizes? & H2 & Uniform
-    & 0.3--0.7 & 0.04--32\% & WebSearch, Hadoop; small up to 10\,KB--1\,MB \\
-    Where is the crossover in the worst case? & H2 & Permutation
-    & 0.1--0.4 & 8.3, 20, 30\% & --- \\
-    Do the models predict the cost? & H2 & Permutation
-    & --- & 0--30\% & flow level; 256 and 1{,}000 routers \\
+    01 & Do the models predict the cost? & H2 & Permutation
+    & 1 & --- & 0--30\% \\
+    02 & What should each traffic pattern cost? & H2 & Clique, hubs, matchings
+    & 0.05--1 & --- & 0--100\% \\
+    03 & Who pays in the worst case, and when? & H1, H2 & Permutation
+    & 1 & 0.2, 0.3, 0.4 & 0.9, 8.3, 30\% \\
+    04 & When does the bypass help, and when does it cost? & H1, H2 & Clique, hubs, matchings
+    & 0.2, 1 & 0.3, 0.6, 0.9 & 0.9, 8.3, 30\% \\
     \bottomrule
   \end{tabular}
   \caption{The experiments, by the question each answers.
-    All are packet-level simulations except the last, which runs at
-    flow level.
-    Unless noted, 4 hosts per router, 90\% of flows small (10\,KB) and
-    the rest 1\,MB, so $S$ = 8.3\%.
-    The published flow sizes are WebSearch~\cite{dctcp} and
-  Hadoop~\cite{fbdc}.}
+    01 and 02 run at flow level, on our network and at the paper's
+    scale; 03 and 04 are packet-level simulations of our network, each
+    setting with and without the bypass on the same flows, on 3
+    topology seeds.
+    $f$ is the share of routers that send; $S$ is the small flows'
+  share of bytes, set by small flows of 1, 10 or 47.6\,KB.}
   \label{tab:sweeps}
 \end{table*}
 
@@ -44,10 +42,11 @@ what to expect and why.
 \label{sec:experiments}
 
 \paragraph{Simulated network.}
-The simulated fabric has $n = 256$ routers of degree $d = 16$, each
-with 4 hosts; the paper's 1{,}000-router fabric is too large to
-simulate at packet level for many runs, so we cover it with the
-flow-level checker.
+The paper's models hold when the degree is large enough for random
+paths to spread, $d \ge 2(\ln n + 5)$ (§7 of~\cite{rng}).
+We simulate $n = 128$ routers of degree $d = 20$, inside that regime,
+each with 6 hosts; the paper's 1{,}000 routers are too many to simulate
+at packet level, so the flow-level checker covers that scale.
 Links run at 100\,Gbps with 500\,ns of propagation delay.
 Router queues hold 100 packets and host queues 1{,}000, and both drop
 packets when full.
@@ -55,54 +54,44 @@ TCP uses a 1\,ms minimum retransmission timeout (RTO) and a 10\,ms
 connection timeout, and every flow opens its own connection.
 
 \paragraph{Traffic.}
-Flows start at random times (a Poisson process) over 4\,ms.
-The \emph{offered load} is the share of each host's link capacity
-that its flows ask for.
-We use two traffic patterns.
-Under \emph{uniform} traffic, each flow goes between two random hosts:
-the realistic case.
-Under a \emph{permutation}, each router's hosts send only to one other
-router's hosts: the worst case for throughput~\cite{namyar}.
-
-\paragraph{Experiments.}
-Whether the hypotheses hold depends on three things: how busy the
-fabric is, how much of the traffic the bypass carries ($S$, the small
-flows' share of bytes), and how concentrated the traffic is.
-Each experiment varies one or two of them to answer one question
-(\autoref{tab:sweeps}).
-We raise $S$ by making the small flows larger.
-Each setting runs on 3 topology seeds, with and without the bypass on
-the same flows, so each flow can be compared with itself.
+Flows start at random times (a Poisson process) over 4\,ms; 10\% are
+1\,MB and the rest small, of 1, 10 or 47.6\,KB, which sets $S$, the
+small flows' share of bytes, to 0.9, 8.3 or 30\%.
+We use the paper's three traffic patterns between routers (§9.3
+of~\cite{rng}), each on an \emph{active} share $f$ of the routers:
+in a \emph{clique} the active routers send to each other, with
+\emph{hubs} they send to and receive from every router, and with
+\emph{matchings} each sends to one partner.
+At $f = 1$, clique and hubs are uniform traffic and matchings is a
+permutation, the worst case for throughput~\cite{namyar}; at
+$f = 0.2$ the traffic concentrates on a fifth of the routers.
+The \emph{offered load} is the share of link capacity that the busiest
+routers' hosts ask for.
+\autoref{tab:sweeps} lists the experiments, each run on 3 topology seeds.
 
 \paragraph{Metrics.}
 For small flows: the \textbf{median} completion time, the
-\textbf{timeout rate} (the share that waited for any retransmission
-  or connection timeout, inferred as a flow that took at least the
-  1\,ms minimum RTO and retransmitted data, or at least the 10\,ms
-connection timeout), and the \textbf{clean p99} (the p99 of flows
-that did not, which is queueing alone).
-Since timeouts are inferred rather than counted, small flows larger
-than 10\,KB can be overcounted, in both modes alike.
+\textbf{timeout rate} (the share that waited for a retransmission or
+connection timeout, counted from each sender's TCP state), and the
+\textbf{clean p99} (the p99 of flows that did not, which is queueing
+alone).
 For large flows: each flow's \textbf{goodput}, its bytes over its
-completion time, as the mean and the slowest 1\%; with three seeds,
-changes of a few percent in the slowest 1\% are within noise.
-Under permutation traffic, the \textbf{throughput kept} per router
-pair, its large-flow goodput with the bypass over the same pair's
-without it, and its minimum over pairs, the \textbf{worst pair}.
+completion time, as the mean and the slowest 1\%.
+Under a permutation, the \textbf{throughput kept} per router pair, its
+large-flow goodput with the bypass over the same pair's without it,
+and its minimum over pairs, the \textbf{worst pair}.
 
 \paragraph{The flow-level checker.}
 \label{sec:checker}
-The checker works with rates instead of packets.
-It builds the same topology and Spraypoint tables as the simulator, at
-our scale and the paper's, and finds for every router pair its shortest
-distance and $c$, its number of edge-disjoint shortest paths.
-It then sends a permutation as steady rates and finds the busiest link,
-which gives the oversubscription, in two ways: under \textbf{ECMP}, each
-switch splits traffic evenly over its next hops, as hashing switches do;
-under the \textbf{best split}, the paper's LP picks the split, with
-bypassed bytes kept on shortest paths (solved with
-Garg--K\"onemann~\cite{gargkonemann}).
-It does this for 10 permutations on each of 3 seeds, for each $S$.
+The checker builds the same topology and Spraypoint tables as the
+simulator and finds for every router pair its shortest distance and
+$c$, its number of edge-disjoint shortest paths.
+It then sends a traffic matrix as steady rates and finds the busiest
+link, which gives the oversubscription, in two ways: under
+\textbf{ECMP}, each switch splits traffic evenly over its next hops, as
+hashing switches do; under the \textbf{best split}, the paper's LP
+picks the split, with bypassed bytes kept on shortest paths (solved
+with Garg--K\"onemann~\cite{gargkonemann}).
 
 \subsection{Models}
 \label{sec:models}
@@ -154,7 +143,6 @@ A random permutation holds about 64 neighboring pairs and 60 2-hop
 pairs with $c = 1$, so even with ideal routing the bypass is free
 only while $S \lesssim 5\%$; above that, oversubscription grows as $S
 d$: 6.4 at $S = 10\%$, 12.8 at 20\%.
-When two single-path pairs share a link, the threshold halves, to about 2.6\%.
 
 \emph{ECMP.}
 Switches split traffic evenly whatever the load, so bypass traffic
@@ -167,5 +155,10 @@ without the bypass,
   - S) + \frac{S d}{c},
 \]
 so under ECMP the bypass costs throughput at every $S$, not only past 5\%.
-On our network ($d^2/n = 1$), single-path pairs are common and often
-share links, which both formulas ignore.
+
+Both formulas assume that two single-path pairs rarely share a link,
+which needs $d^2/n$ well above 1: it is 4.1 at the paper's scale and
+3.1 on our network.
+Our first network, 256 routers of degree 16 ($d^2/n = 1$), fell outside
+the paper's regime; there single-path pairs often shared links, and
+both models overestimated what the worst pair keeps.

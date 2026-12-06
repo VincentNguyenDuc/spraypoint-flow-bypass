@@ -48,6 +48,13 @@
 \newcommand{\sumu}{\textstyle\sum_i \mu_i}
 % Section references read as "Section 3".
 \newcommand{\secref}[1]{Section~\ref{#1}}
+% Placeholders for results still to come, red in the PDF until replaced.
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+% A generated figure or table, or a red box until report_figures.py has written it.
+\newcommand{\pending}[2]{\fbox{\parbox[c][1in][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{%
+  \centering\textcolor{red}{[#2: waiting for the 03 and 04 results]}}}}
+\newcommand{\generatedfigure}[2]{\IfFileExists{figures/#2.pdf}{\includegraphics[width=#1]{#2}}{\pending{#1}{Figure #2}}}
+\newcommand{\generatedtable}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}{\pending{\linewidth}{Table #1}}}
 
 \title{Shortest-Path Bypass for Small Flows in Spraypoint}
 % One block, so the course line is centered under all three names,

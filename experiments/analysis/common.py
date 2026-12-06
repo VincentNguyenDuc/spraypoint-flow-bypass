@@ -22,11 +22,15 @@ BASELINE_EXPERIMENT = f"{SWEEP}-baseline"
 BYPASS_EXPERIMENT = f"{SWEEP}-bypass"
 
 # What varies between a sweep's runs besides the seed and the bypass mode.  Most sweeps
-# vary the offered load.  06-permutation varies both the small flows' share of bytes and
+# vary the offered load.  03-permutation varies the small flows' share of bytes and the
+# load, and 04-patterns the traffic pattern and its active fraction as well.  The rest are
+# the earlier experiments, kept for the archived results.  06-permutation varies both the small flows' share of bytes and
 # the load under permutation traffic, as do 09-small-size and 12-small-size-extended under
 # uniform traffic, with larger small flows.  10-websearch and
 # 11-hadoop vary the small-flow cutoff on a published flow-size distribution, and the load.
 _SWEEP_SETTINGS = {
+    "03-permutation": ["share", "load"],
+    "04-patterns": ["pattern", "active", "share", "load"],
     "06-permutation": ["share", "load"],
     "09-small-size": ["share", "load"],
     "12-small-size-extended": ["share", "load"],
@@ -36,7 +40,8 @@ _SWEEP_SETTINGS = {
 SETTINGS = _SWEEP_SETTINGS.get(SWEEP, ["load"])
 SETTING = SETTINGS[-1]
 SETTING_LABELS = {"load": "Offered load", "share": "Small flows' share of bytes",
-                  "cutoff": "Small-flow cutoff"}
+                  "cutoff": "Small-flow cutoff", "pattern": "Traffic pattern",
+                  "active": "Active fraction of routers"}
 SETTING_LABEL = SETTING_LABELS[SETTING]
 
 
@@ -86,6 +91,20 @@ MODE_NAMES = {"none": "No bypass", "shortest": "Shortest-path bypass"}
 # modes apart.
 MODE_COLORS = {"none": "#257de0", "shortest": "#f47230"}
 MODE_MARKERS = {"none": "o", "shortest": "^"}
+# With the bypass, S is a magnitude, so its values take one orange hue from light to dark,
+# from the bypass orange (OKLab lightness 0.70, 0.58, 0.33): 1 KB, 10 KB and 47.6 KB small
+# flows, S = 0.9, 8.3 and 30%.
+SHARE_COLORS = {0.0089: "#f47230", 0.0826: "#c4511a", 0.3: "#5a2206"}
+
+
+def share_color(share):
+    """The color of the S in SHARE_COLORS nearest share."""
+    return SHARE_COLORS[min(SHARE_COLORS, key=lambda s: abs(s - share))]
+
+
+def share_label(share):
+    """S as a percentage, to one decimal: 0.9%, 8.3%, 30%."""
+    return f"S = {round(100 * share, 1):g}%"
 INK = "#191919"
 SECONDARY_INK = "#666666"
 REFERENCE_COLOR = "#666666"
@@ -149,6 +168,15 @@ class Run:
         return values[0] if len(values) == 1 else values
 
     @property
+    def pattern(self):
+        return self.options.get("pattern", "uniform")
+
+    @property
+    def active(self):
+        """f, the active fraction of routers, for the clique, hubs and matchings patterns."""
+        return float(self.options.get("activeFraction", 1))
+
+    @property
     def seed(self):
         return int(self.options["seed"])
 
@@ -206,17 +234,18 @@ def load_runs(experiment):
     return sorted(runs, key=lambda r: (r.setting, r.seed, MODES.index(r.bypass)))
 
 
-# The flow-level check of the bypass models (test/bypass-model), in the same batch.
-MODEL_EXPERIMENT = "05-bypass-model"
+# The flow-level check of the bypass models (test/bypass-model), in the same batch; it was
+# 05-bypass-model in the archived results.
+MODEL_EXPERIMENT = "01-bypass-model"
 
 
-def load_model_checks():
+def load_model_checks(experiment=None):
     """The finished runs of MODEL_EXPERIMENT in this batch, as two tables tagged with each
     run's nodes, degree and seed: oversubscription per permutation, bypass mode and share,
     and each pair's busiest links under ECMP.  Matching 0 of a seed is the permutation that
     06-permutation simulates with that seed and network size."""
     oversubscription, pairs = [], []
-    for path in sorted((RESULTS / MODEL_EXPERIMENT).glob("*")):
+    for path in sorted((RESULTS / (experiment or MODEL_EXPERIMENT)).glob("*")):
         if path.suffix in (".partial", ".failed") or not (path / "summary.txt").is_file():
             continue
         options = dict(line.lstrip("-").split("=", 1) for line in (path / "args.txt").read_text().split())
@@ -247,6 +276,7 @@ def load_flows(runs, trim=TRIM_FRACTION):
         flows["timeout"] = _timeouts(flows, run.summary["min_rto_us"])
         flows["load"], flows["hosts"], flows["share"] = run.load, run.hosts, run.share
         flows["cutoff"] = run.cutoff
+        flows["pattern"], flows["active"] = run.pattern, run.active
         flows["seed"], flows["bypass"] = run.seed, run.bypass
         frames.append(flows)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
@@ -407,7 +437,9 @@ def link_table(links, by):
 def path_table(runs):
     """Share of delivered packets at each fabric hop count."""
     rows = [
-        {"bypass": run.bypass, "load": run.load, "hosts": run.hosts, "share": run.share, "cutoff": run.cutoff, "seed": run.seed, "class": name, "hops": hops, "fraction": fraction}
+        {"bypass": run.bypass, "load": run.load, "hosts": run.hosts, "share": run.share, "cutoff": run.cutoff,
+         "pattern": run.pattern, "active": run.active, "seed": run.seed, "class": name, "hops": hops,
+         "fraction": fraction}
         for run in runs
         for name, lengths in run.summary["path_lengths"].items()
         for hops, fraction in lengths.items()

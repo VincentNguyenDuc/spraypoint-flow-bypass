@@ -31,9 +31,7 @@ ACTIVE = [0.2, 1.0]
 # The small-byte shares that 03-permutation and 04-patterns run in ns-3: 1 KB, 10 KB and
 # 47.6 KB small flows.
 SHARES = [0.0089, 0.083, 0.3]
-# Blue without the bypass, as in every figure; with it, S is a magnitude, so one orange
-# hue light to dark from the report's bypass orange (OKLab lightness 0.70, 0.58, 0.33).
-SERIES_COLORS = {0.0: common.MODE_COLORS["none"], 0.0089: "#f47230", 0.083: "#c4511a", 0.3: "#5a2206"}
+# Blue without the bypass, as in every figure; with it, S in common's orange shades.
 NETWORKS = {128: "Our network: 128 routers of degree 20, 6 hosts each",
             1000: "The paper's scale: 1,000 routers of degree 64"}
 # On our network a router's 6 hosts offer at most 6/20 of its fabric rate, so the
@@ -60,11 +58,18 @@ def load(batch):
 
 
 def series_label(share):
-    return "No bypass" if share == 0 else f"Bypass, S = {round(share * 100, 1):g}%"
+    return "No bypass" if share == 0 else f"Bypass, {common.share_label(share)}"
 
 
-def plot(runs, nodes, out):
-    common.setup_plots()
+def series_color(share):
+    return common.MODE_COLORS["none"] if share == 0 else common.share_color(share)
+
+
+def plot(runs, nodes, stem, restyle=True, suffixes=("pdf", "png")):
+    """The CDFs for one network, saved as stem.pdf and stem.png.  restyle=False keeps the
+    caller's plot style, as the report's figure script does."""
+    if restyle:
+        common.setup_plots()
     figure, axes = plt.subplots(len(ACTIVE), len(PATTERNS), figsize=(7.0, 1.0 + 1.75 * len(ACTIVE)), sharex="col", sharey=True)
     network = runs[runs["nodes"] == nodes]
     for row, active in enumerate(ACTIVE):
@@ -74,7 +79,7 @@ def plot(runs, nodes, out):
             for share in [0.0, *SHARES]:
                 values = network[(network["pattern"] == pattern) & (network["active_fraction"] == active)
                                  & np.isclose(network["share"], share)]["ecmp_r"]
-                axis.ecdf(values, color=SERIES_COLORS[share], linewidth=1.8, label=series_label(share))
+                axis.ecdf(values, color=series_color(share), linewidth=1.8, label=series_label(share))
             if row == 0:
                 axis.set_title(PATTERN_TITLES[pattern], loc="left", fontweight="bold", pad=14)
             if col == 0:
@@ -108,14 +113,16 @@ def plot(runs, nodes, out):
     for axis in axes[-1]:
         axis.set_xlabel("Oversubscription r (ECMP)")
     handles, labels = axes[0, 0].get_legend_handles_labels()
+    # The legend, then the note, then the panels, at fixed distances in inches from the top.
+    height = figure.get_figheight()
     figure.legend(handles, labels, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.0))
     note = NETWORKS[nodes]
     if nodes in FABRIC_OVER_HOSTS:
         note += ".  Dotted, with the ns-3 load above: right of it, the busiest link saturates at that load"
-    figure.text(0.5, 0.955, note, ha="center", va="top", fontsize=8, color=common.SECONDARY_INK)
-    figure.tight_layout(rect=(0, 0, 1, 0.93))
-    for suffix in ["pdf", "png"]:
-        figure.savefig(out / f"pattern-model-n{nodes}.{suffix}", bbox_inches="tight", dpi=200)
+    figure.text(0.5, 1 - 0.36 / height, note, ha="center", va="top", fontsize=8, color=common.SECONDARY_INK)
+    figure.tight_layout(rect=(0, 0, 1, 1 - 0.62 / height))
+    for suffix in suffixes:
+        figure.savefig(f"{stem}.{suffix}", bbox_inches="tight", dpi=200)
     plt.close(figure)
 
 
@@ -126,7 +133,7 @@ def main():
     out.mkdir(exist_ok=True)
     runs.to_csv(out / "pattern-model.csv", index=False)
     for nodes in sorted(runs["nodes"].unique()):
-        plot(runs, nodes, out)
+        plot(runs, nodes, out / f"pattern-model-n{nodes}")
     for stale in out.glob("pattern-model.p[dn][fg]"):
         stale.unlink()
     print(f"wrote {out.relative_to(common.ROOT)}/pattern-model-n*.{{pdf,png}} and pattern-model.csv")
