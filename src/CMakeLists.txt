@@ -1,5 +1,11 @@
 # The Spraypoint core, shared by the tests and the TCP experiment.  It needs no ns-3.
-add_library(spraypoint STATIC spraypoint/spraypoint.cc spraypoint/max-flow.cc spraypoint/matching.cc)
+add_library(
+  spraypoint STATIC
+  spraypoint/spraypoint.cc
+  spraypoint/max-flow.cc
+  spraypoint/matching.cc
+  spraypoint/router-traffic.cc
+)
 target_include_directories(spraypoint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(spraypoint PRIVATE project_warnings)
 
@@ -12,7 +18,7 @@ target_link_libraries(shortest-paths PUBLIC spraypoint PRIVATE project_warnings)
 
 add_library(traffic-pattern STATIC tcp/traffic-pattern.cc)
 target_include_directories(traffic-pattern PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(traffic-pattern PRIVATE spraypoint project_warnings)
+target_link_libraries(traffic-pattern PUBLIC spraypoint PRIVATE project_warnings)
 
 include(${PROJECT_SOURCE_DIR}/cmake/Ns3.cmake)
 

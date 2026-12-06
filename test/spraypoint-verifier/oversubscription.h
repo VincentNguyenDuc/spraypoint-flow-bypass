@@ -2,6 +2,7 @@
 #define RNG_OVERSUBSCRIPTION_H
 
 #include "spraypoint/matching.h"
+#include "spraypoint/router-traffic.h"
 #include "spraypoint/spraypoint.h"
 
 #include <cstdint>
@@ -21,7 +22,7 @@ enum class BypassMode
 struct Bypass
 {
     BypassMode mode{BypassMode::NONE};
-    double share{0}; // f: the share of each bypassed pair's bytes in small flows
+    double share{0}; // S: the share of each bypassed pair's bytes in small flows
     bool loadAware{false};
 };
 
@@ -73,6 +74,10 @@ class OversubscriptionSolver
     double Ecmp(const std::vector<uint32_t>& matching,
                 const Bypass& bypass,
                 std::vector<PairLoad>* pairs) const;
+    // The same for any router-level traffic matrix, with each demand in units of a
+    // router's full rate (d links), as RouterTraffic::Demands gives.  Without the
+    // load-aware bypass, which would make the spray depend on other pairs.
+    double Ecmp(const std::vector<RouterDemand>& demands, const Bypass& bypass) const;
 
     // Shortest-path hops from source to destination.
     uint32_t Distance(uint32_t source, uint32_t destination) const;
@@ -92,7 +97,7 @@ class OversubscriptionSolver
     class PathFinder;
 
     uint32_t Link(uint32_t from, uint32_t to) const;
-    // f for one pair: the share of its bytes that skip Spraypoint.
+    // S for one pair: the share of its bytes that skip Spraypoint.
     double SmallShare(uint32_t source, uint32_t destination, const Bypass& bypass) const;
     std::vector<double> SprayAmounts(uint32_t source,
                                      double amount,

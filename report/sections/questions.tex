@@ -1,0 +1,25 @@
+\section{Research questions}
+\label{sec:questions}
+
+\begin{quote}
+  \emph{On an RNG fabric, does routing small flows on shortest paths
+    reduce their tail latency?
+    What does it cost the rest of the traffic, and when does the cost
+  outweigh the gain?}
+\end{quote}
+
+We break this into three hypotheses:
+\begin{description}[leftmargin=2.5em,style=nextline]
+  \item[H1 (latency)]
+    The bypass cuts small flows' FCT tail, most between neighbors,
+    which cross one queue instead of two to five (\secref{sec:h1}).
+  \item[H2 (no free lunch)]
+    Other traffic barely notices at low small-flow volume, but as the
+    small flows' share of bytes or the load grows, direct links
+    become hotspots and past a crossover the bypass makes things
+    worse (\secref{sec:h2-uniform}, \secref{sec:h2-perm}).
+  \item[H3 (overhead)]
+    A switch pays one extra table lookup, negligible next to queueing,
+    and a second set of ECMP groups, which must fit in its scarce ECMP
+    memory alongside Spraypoint's (\secref{sec:h3}).
+\end{description}

@@ -418,6 +418,62 @@ OversubscriptionSolver::Ecmp(const std::vector<uint32_t>& matching,
     return *std::max_element(load.begin(), load.end());
 }
 
+double
+OversubscriptionSolver::Ecmp(const std::vector<RouterDemand>& demands, const Bypass& bypass) const
+{
+    if (bypass.loadAware)
+    {
+        throw std::invalid_argument("the load-aware bypass needs a matching");
+    }
+    // Splitting is linear in the demand, so all the bytes toward one destination can
+    // spread together: one pass over its pointing graph for the sprayed bytes, and one
+    // over its shortest paths for the bypassed bytes, as in Ecmp for a matching.
+    std::vector<std::vector<RouterDemand>> byDestination(m_nodes);
+    for (const auto& demand : demands)
+    {
+        if (demand.source == demand.destination || demand.destination >= m_nodes ||
+            demand.source >= m_nodes || demand.amount < 0)
+        {
+            throw std::invalid_argument("bad router demand");
+        }
+        byDestination[demand.destination].push_back(demand);
+    }
+    const auto& graph = m_routing.GetGraph();
+    std::vector<double> load(static_cast<size_t>(m_nodes) * m_degree, 0.0);
+    std::vector<double> large(m_nodes);
+    std::vector<double> small(m_nodes);
+    const auto add = [&](uint32_t link, double amount) { load[link] += amount; };
+    for (uint32_t t = 0; t < m_nodes; ++t)
+    {
+        if (byDestination[t].empty())
+        {
+            continue;
+        }
+        std::fill(large.begin(), large.end(), 0.0);
+        std::fill(small.begin(), small.end(), 0.0);
+        for (const auto& demand : byDestination[t])
+        {
+            const auto s = demand.source;
+            const double bytes = demand.amount * m_degree;
+            const double bypassed = SmallShare(s, t, bypass) * bytes;
+            small[s] += bypassed;
+            // The sprayed bytes split evenly over the source's neighbors.
+            const double perNeighbor = (bytes - bypassed) / m_degree;
+            if (perNeighbor > 0)
+            {
+                for (uint32_t k = 0; k < m_degree; ++k)
+                {
+                    load[s * m_degree + k] += perNeighbor;
+                    large[graph[s][k]] += perNeighbor;
+                }
+            }
+        }
+        Spread(m_dags[t], large, add);
+        Spread(m_shortestDags[t], small, add);
+    }
+    return *std::max_element(load.begin(), load.end());
+}
+
 OversubscriptionResult
 OversubscriptionSolver::Solve(const std::vector<uint32_t>& matching,
                               double epsilon,

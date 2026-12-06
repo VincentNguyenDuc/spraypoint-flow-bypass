@@ -1,3 +1,7 @@
 {
-    "python.defaultInterpreterPath": "${workspaceFolder}/experiments/analysis/.venv/bin/python"
+    "python.defaultInterpreterPath": "${workspaceFolder}/experiments/analysis/.venv/bin/python",
+    "latex-workshop.formatting.latex": "tex-fmt",
+    "[latex]": {
+        "editor.formatOnSave": true
+    }
 }

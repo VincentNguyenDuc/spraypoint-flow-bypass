@@ -1,0 +1,25 @@
+\section{Motivation}
+\label{sec:motivation}
+
+RNG connects $n$ routers directly, with no spine layer, each with $d$
+fabric links wired so the graph behaves like a uniformly random
+$d$-regular graph; at the paper's defaults, $n = 1000$ and $d = 64$.
+Shortest paths on such a graph use only a handful of the $d$ links
+between two routers, so Spraypoint spreads each pair's traffic in two phases.
+In the \textbf{spray}, the source router $s$ hashes the flow to one
+of its $d$ neighbors, ignoring the destination.
+In the \textbf{point} phase, routers form rings around each
+destination $t$: WP0 holds $t$'s $d$ neighbors, WP1 the $p = 4$
+waypoints each WP0 router picks among its neighbors, and the inner
+ring (IR) almost every other router.
+Each router splits traffic over $h = 2$ next hops in the next ring
+inward, so traffic walks inward one ring per hop.
+
+That suits throughput, but much datacenter traffic is small and
+latency-sensitive (RPCs, key-value lookups, control messages), and
+for it what matters is the tail of the flow completion time (FCT).
+Spraying sends even a message between two directly connected racks
+over three or four hops, and each hop is another queue to wait in and
+another place to be dropped.
+Routing small flows on shortest paths would avoid that, but the paper
+warns that shortest paths concentrate traffic on direct links.

@@ -3,9 +3,11 @@
 //
 // - Step 4: shortest distances between routers, the hops a bypassed flow takes.
 // - Step 5: c, the edge-disjoint shortest paths between a pair.
-// - Steps 6 and 7: oversubscription with the bypass, under random matchings as the share f of each
+// - Steps 6 and 7: oversubscription with the bypass, under random matchings as the share S of each
 //   pair's bytes on the bypass grows, both with ECMP splitting and with the best split
 //   (the LP), and which pairs become the bottleneck.
+// - The paper's traffic patterns (§9.3): oversubscription with ECMP splitting under
+//   clique, hubs, and matchings, as their active fraction f and the bypassed share S grow.
 //
 // It writes CSV files and summary.txt to --outputDir, so experiments/common.sh can
 // run it like the simulators.
@@ -13,6 +15,8 @@
 #include "checks.h"
 #include "oversubscription.h"
 #include "paper-models.h"
+#include "spraypoint/matching.h"
+#include "spraypoint/router-traffic.h"
 #include "spraypoint/spraypoint.h"
 
 #include <algorithm>
@@ -30,6 +34,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace
@@ -45,6 +50,9 @@ struct Options
     uint32_t matchings = 10;
     uint32_t lpMatchings = 10;
     std::vector<double> shares{0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3};
+    std::vector<rng::RouterTrafficKind> patterns;
+    std::vector<double> activeFractions{0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
+    uint32_t matrices = 10;
     double epsilon = 0.05;
     double tolerance = 0.01;
     uint32_t maxPhases = 10000;
@@ -75,6 +83,36 @@ ParseShares(const std::string& text)
     return shares;
 }
 
+std::vector<rng::RouterTrafficKind>
+ParsePatterns(const std::string& text)
+{
+    std::vector<rng::RouterTrafficKind> patterns;
+    std::stringstream stream(text);
+    for (std::string item; std::getline(stream, item, ',');)
+    {
+        patterns.push_back(rng::RouterTraffic::ParseKind(item));
+    }
+    return patterns;
+}
+
+std::vector<double>
+ParseActiveFractions(const std::string& text)
+{
+    std::vector<double> fractions;
+    std::stringstream stream(text);
+    for (std::string item; std::getline(stream, item, ',');)
+    {
+        const double fraction = std::stod(item);
+        if (fraction <= 0 || fraction > 1)
+        {
+            throw std::runtime_error("active fractions must be above 0 and at most 1");
+        }
+        fractions.push_back(fraction);
+    }
+    std::sort(fractions.begin(), fractions.end());
+    return fractions;
+}
+
 Options
 ParseOptions(int argc, char* argv[])
 {
@@ -87,7 +125,10 @@ ParseOptions(int argc, char* argv[])
         {"seed", "random topology seed"},
         {"matchings", "random matchings for oversubscription"},
         {"lpMatchings", "how many of those also get the slower LP (0 skips it)"},
-        {"shares", "comma-separated bypassed shares f, each 0 to 1"},
+        {"shares", "comma-separated bypassed shares S, each 0 to 1"},
+        {"patterns", "comma-separated traffic patterns: clique, hubs, matchings (default none)"},
+        {"activeFractions", "comma-separated active fractions f of those patterns, each 0 to 1"},
+        {"matrices", "random traffic matrices per pattern and active fraction"},
         {"epsilon", "Garg-Koenemann step size"},
         {"tolerance", "stop once the oversubscription bracket is this tight"},
         {"maxPhases", "Garg-Koenemann phase limit per matching"},
@@ -126,6 +167,14 @@ ParseOptions(int argc, char* argv[])
         {
             options.shares = ParseShares(value);
         }
+        else if (name == "patterns")
+        {
+            options.patterns = ParsePatterns(value);
+        }
+        else if (name == "activeFractions")
+        {
+            options.activeFractions = ParseActiveFractions(value);
+        }
         else if (name == "outputDir")
         {
             options.outputDir = value;
@@ -141,6 +190,7 @@ ParseOptions(int argc, char* argv[])
                 {"matchings", &options.matchings},
                 {"lpMatchings", &options.lpMatchings},
                 {"maxPhases", &options.maxPhases},
+                {"matrices", &options.matrices},
             };
             if (name == "threads")
             {
@@ -398,15 +448,15 @@ main(int argc, char* argv[])
                     minPaths = std::min(minPaths, paths[s * options.nodes + t]);
                 }
             }
-            const double f = task.bypass.share;
+            const double share = task.bypass.share;
             const double bypassCost =
-                minPaths == std::numeric_limits<uint32_t>::max() ? 0 : f * d / minPaths;
+                minPaths == std::numeric_limits<uint32_t>::max() ? 0 : share * d / minPaths;
             const double ideal =
                 modelOversubscription ? std::max(*modelOversubscription, bypassCost) : std::nan("");
-            const double modelEcmp = sprayHops * (1 - f) + bypassCost;
+            const double modelEcmp = sprayHops * (1 - share) + bypassCost;
             const auto& r = result.oversubscription;
             const auto mode = ModeName(task.bypass.mode);
-            oversubscription << task.matching << ',' << mode << ',' << f << ',' << r.ecmp << ',';
+            oversubscription << task.matching << ',' << mode << ',' << share << ',' << r.ecmp << ',';
             if (result.lp)
             {
                 oversubscription << r.lower << ',' << r.upper << ',' << r.phases;
@@ -423,11 +473,11 @@ main(int argc, char* argv[])
             for (const auto& pair : result.pairs)
             {
                 const auto index = pair.source * options.nodes + pair.destination;
-                pairLoads << task.matching << ',' << mode << ',' << f << ',' << pair.source << ','
+                pairLoads << task.matching << ',' << mode << ',' << share << ',' << pair.source << ','
                           << pair.destination << ',' << distance[index] << ',' << paths[index]
                           << ',' << pair.smallBottleneck << ',' << pair.largeBottleneck << '\n';
             }
-            auto& w = worst[{mode, f}];
+            auto& w = worst[{mode, share}];
             w.ecmp = std::max(w.ecmp, r.ecmp);
             w.ideal = std::max(w.ideal, ideal);
             w.modelEcmp = std::max(w.modelEcmp, modelEcmp);
@@ -490,6 +540,128 @@ main(int argc, char* argv[])
                   lp,
                   w.ideal,
                   w.modelEcmp);
+        }
+
+        // The paper's traffic patterns: matrix k of each pattern and active fraction uses
+        // seed + 1000 + k, as matching k does, so matchings at f = 1 are those matchings.
+        if (!options.patterns.empty())
+        {
+            struct PatternTask
+            {
+                rng::RouterTrafficKind kind;
+                double activeFraction;
+                uint32_t matrix;
+            };
+
+            struct PatternResult
+            {
+                uint32_t active{0};
+                double totalShare{0};
+                std::vector<double> ecmp; // one per share
+            };
+
+            std::vector<PatternTask> patternTasks;
+            for (auto kind : options.patterns)
+            {
+                for (auto active : options.activeFractions)
+                {
+                    for (uint32_t k = 0; k < options.matrices; ++k)
+                    {
+                        patternTasks.push_back({kind, active, k});
+                    }
+                }
+            }
+            std::vector<PatternResult> patternResults(patternTasks.size());
+            ParallelFor(static_cast<uint32_t>(patternTasks.size()),
+                        options.threads,
+                        [&](uint32_t i) {
+                            const auto& task = patternTasks[i];
+                            auto& result = patternResults[i];
+                            const auto matrixSeed = options.seed + 1000 + task.matrix;
+                            const rng::RouterTraffic traffic(task.kind,
+                                                             options.nodes,
+                                                             task.activeFraction,
+                                                             matrixSeed);
+                            const auto demands = traffic.Demands();
+                            result.active = static_cast<uint32_t>(traffic.Active().size());
+                            result.totalShare = traffic.TotalShare();
+                            for (auto share : options.shares)
+                            {
+                                const rng::Bypass bypass{share == 0 ? rng::BypassMode::NONE
+                                                                    : rng::BypassMode::SHORTEST,
+                                                         share};
+                                result.ecmp.push_back(solver.Ecmp(demands, bypass));
+                                // At f = 1, matchings are RandomMatching itself, so both forms of
+                                // the model must agree.
+                                if (task.kind == rng::RouterTrafficKind::MATCHINGS &&
+                                    result.active == options.nodes)
+                                {
+                                    const auto matching =
+                                        rng::RandomMatching(options.nodes, matrixSeed);
+                                    const double expected = solver.Ecmp(matching, bypass, nullptr);
+                                    if (std::abs(result.ecmp.back() - expected) > 1e-9 * expected)
+                                    {
+                                        throw std::runtime_error(
+                                            "matchings at f = 1 disagree with the matching model");
+                                    }
+                                }
+                            }
+                        });
+
+            std::ofstream traffic(out / "traffic.csv");
+            traffic << "pattern,active_fraction,active,total_share,matrix,mode,share,ecmp_r\n";
+
+            // Mean, least, and most over the matrices, as the paper's Figure 13 plots.
+            struct Range
+            {
+                double sum{0}, least{std::numeric_limits<double>::infinity()}, most{0};
+                uint32_t count{0};
+            };
+
+            std::map<std::tuple<std::string, double, double>, Range> ranges;
+            for (size_t i = 0; i < patternTasks.size(); ++i)
+            {
+                const auto& task = patternTasks[i];
+                const auto& result = patternResults[i];
+                const std::string name = rng::RouterTraffic::KindName(task.kind);
+                for (size_t j = 0; j < options.shares.size(); ++j)
+                {
+                    const double share = options.shares[j];
+                    const double r = result.ecmp[j];
+                    traffic << name << ',' << task.activeFraction << ',' << result.active << ','
+                            << result.totalShare << ',' << task.matrix << ','
+                            << (share == 0 ? "none" : "shortest") << ',' << share << ',' << r << '\n';
+                    auto& range = ranges[{name, task.activeFraction, share}];
+                    range.sum += r;
+                    range.least = std::min(range.least, r);
+                    range.most = std::max(range.most, r);
+                    ++range.count;
+                }
+            }
+            Print(summary,
+                  "\n[patterns] ECMP oversubscription over %u matrices per pattern and active "
+                  "fraction f\n",
+                  options.matrices);
+            Print(summary,
+                  "  %-9s %6s %6s %8s %8s %8s\n",
+                  "pattern",
+                  "f",
+                  "share",
+                  "mean_r",
+                  "min_r",
+                  "max_r");
+            for (const auto& [key, range] : ranges)
+            {
+                const auto& [name, active, share] = key;
+                Print(summary,
+                      "  %-9s %6.3f %6.3f %8.3f %8.3f %8.3f\n",
+                      name.c_str(),
+                      active,
+                      share,
+                      range.sum / range.count,
+                      range.least,
+                      range.most);
+            }
         }
         // Written last, so that common.sh treats the run as finished only once every
         // file is complete.

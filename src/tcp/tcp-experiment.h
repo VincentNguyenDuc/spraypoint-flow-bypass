@@ -45,6 +45,7 @@ struct TcpExperimentConfig
     double hotspotFraction{0.9};
     uint32_t incastDestination{0};
     uint32_t incastFanIn{0};
+    double activeFraction{1}; // clique, hubs, and matchings: the share of routers taking part
     uint32_t smallBytes{10000};
     uint32_t largeBytes{1000000};
     double smallFraction{0.9};  // fraction of flows, not of bytes, that are small
@@ -105,6 +106,8 @@ class TcpExperiment
         uint32_t received{0};
         ns3::Time finish;
         uint64_t dataRetransmissions{0};
+        uint32_t synRetransmissions{0}; // SYNs sent after the first: a lost SYN or SYN-ACK
+        uint32_t dataTimeouts{0};       // entries into CA_LOSS, which only an RTO causes
     };
 
     // The applications of a flow that has started and has not been released.
@@ -141,6 +144,7 @@ class TcpExperiment
     void GenerateFlows();
     void StartFlow(uint32_t flow);
     void MarkListener(uint32_t flow) const;
+    void WatchSource(uint32_t flow);
     void ReleaseFlow(uint32_t flow);
     uint32_t RouterOfHost(uint32_t host) const;
     bool IsAdjacentFlow(const Flow& flow) const;
@@ -154,6 +158,13 @@ class TcpExperiment
                               const ns3::Address&,
                               const ns3::Address&,
                               ns3::Ptr<const ns3::TcpSocketBase>);
+    void OnSourceTx(uint32_t flow,
+                    ns3::Ptr<const ns3::Packet>,
+                    const ns3::TcpHeader& header,
+                    ns3::Ptr<const ns3::TcpSocketBase>);
+    void OnCongState(uint32_t flow,
+                     ns3::TcpSocketState::TcpCongState_t,
+                     ns3::TcpSocketState::TcpCongState_t state);
     void OnHostDeliver(const ns3::Ipv4Header& header, ns3::Ptr<const ns3::Packet>, uint32_t);
     void OnQueueLength(uint32_t port, uint32_t, uint32_t length);
     void OnPortSent(uint32_t port, ns3::Ptr<const ns3::Packet> packet);
