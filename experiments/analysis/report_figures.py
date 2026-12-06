@@ -232,7 +232,7 @@ def model_checks():
                   label="ECMP model")
         axis.plot(data.index * 100, data["model_ideal_kept"] * 100, color=common.REFERENCE_COLOR, linewidth=1,
                   linestyle=":", label="Ideal model")
-        axis.set(title=titles[nodes], xlabel="F (%)", xticks=[0, 10, 20, 30])
+        axis.set(title=titles[nodes], xlabel="S (%)", xticks=[0, 10, 20, 30])
     axes[0].set(ylabel="Throughput kept (%)", ylim=(0, 105))
     figure.tight_layout()
     top_legend(figure, ncol=2)
@@ -249,7 +249,7 @@ def model_checks():
             rows.append([f"$n = {nodes}$" if share == 0.01 else "", pct(100 * share, 0),
                          pct(100 * s.model_ecmp, 0), pct(100 * s.ecmp, 0),
                          pct(100 * s.model_ideal, 0), pct(100 * s.lp, 0)])
-    write_table("model-throughput", ["Network", "$F$", "ECMP model", "ECMP, checker",
+    write_table("model-throughput", ["Network", "$S$", "ECMP model", "ECMP, checker",
                                      "Ideal model", "Best split, checker"], rows, "lrrrrr", groups)
 
     # Shortest distances at the paper's scale.
@@ -283,7 +283,7 @@ def permutation(pair_loads, checks):
         for mode in MODES:
             data = timeouts.xs(("small_adjacent", share, mode), level=["class", "share", "bypass"])
             mode_line(axis, data.index, data, mode)
-        axis.set(title=f"F = {round(100 * share, 1):g}%", xlabel="Offered load", xticks=sorted(flows["load"].unique()))
+        axis.set(title=f"S = {round(100 * share, 1):g}%", xlabel="Offered load", xticks=sorted(flows["load"].unique()))
     axes[0].set(ylabel="Neighbors' small flows\nwith a timeout (%)", ylim=(0, None))
     figure.tight_layout()
     top_legend(figure)
@@ -296,7 +296,7 @@ def permutation(pair_loads, checks):
             rows.append([pct(100 * share) if load == min(flows["load"]) else "", f"{load:g}"] + [
                 pct(timeouts[("small_adjacent", share, load, mode)], 2) for mode in MODES] + [
                 pct(timeouts[("small_other", share, load, m)], 2) for m in ["none", "shortest"]])
-    write_table("permutation-timeouts", ["$F$", "Load", "Neighbors: none", "Neighbors: shortest", "Others: none",
+    write_table("permutation-timeouts", ["$S$", "Load", "Neighbors: none", "Neighbors: shortest", "Others: none",
                                          "Others: shortest"], rows, "lrrrrr", groups)
 
     # Slowest 1% of large flows, relative to no bypass, per seed then averaged.
@@ -306,7 +306,7 @@ def permutation(pair_loads, checks):
     mean_change = (100 * (mean["shortest"] / mean["none"] - 1)).groupby(["share", "load"]).mean()
     rows = [[pct(100 * s) if l == 0.3 else "", f"{l:g}", signed(mean_change[(s, l)]), signed(p1_change[(s, l)], 0)]
             for s in shares for l in [0.3, 0.4]]
-    write_table("permutation-large", ["$F$", "Load", "Mean", "Slowest 1\\%"],
+    write_table("permutation-large", ["$S$", "Load", "Mean", "Slowest 1\\%"],
                 rows, "lrrr", [2 * i for i in range(len(shares))])
 
     # When the fabric saturates: the checker's ECMP oversubscription r for the same
@@ -322,7 +322,7 @@ def permutation(pair_loads, checks):
         r = np.mean([np.interp(share, g["share"], g["ecmp_r"]) for _, g in same.sort_values("share").groupby("seed")])
         rows.append([pct(100 * share), f"{r_none:.1f}", f"{r:.1f}", f"{degree / hosts / r_none:.2f}",
                      f"{degree / hosts / r:.2f}", signed(p1_change[(share, 0.3)], 0), signed(p1_change[(share, 0.4)], 0)])
-    write_table("permutation-saturation", ["$F$", "$r$, none", "$r$, bypass", "$L^*$, none", "$L^*$, bypass",
+    write_table("permutation-saturation", ["$S$", "$r$, none", "$r$, bypass", "$L^*$, none", "$L^*$, bypass",
                                            "Slowest 1\\%, 0.3", "Slowest 1\\%, 0.4"], rows, "lrrrrrr")
 
     # Throughput kept per pair, by the kind of pair.
@@ -380,7 +380,7 @@ def permutation(pair_loads, checks):
         line = worst.xs(load, level="load")["ns3"]
         axis.plot(line.index * 100, line * 100, color=shades[load], marker=common.MODE_MARKERS["shortest"],
                   label=f"ns-3, load {load:g}")
-    axis.set(xlabel="Small flows' share of bytes, F (%)", ylabel="Worst pair's throughput kept (%)", ylim=(50, 105),
+    axis.set(xlabel="Small flows' share of bytes, S (%)", ylabel="Worst pair's throughput kept (%)", ylim=(50, 105),
              xticks=[100 * s for s in shares], xticklabels=[f"{round(100 * s, 1):g}" for s in shares])
     figure.tight_layout()
     top_legend(figure, ncol=2)
@@ -390,7 +390,7 @@ def permutation(pair_loads, checks):
     for share in shares:
         s = worst.loc[(share, loads[-1])]
         rows.append([pct(100 * share), pct(100 * s.model, 0), pct(100 * s.ns3, 0)])
-    write_table("model-vs-ns3", ["$F$", "Checker (ECMP)", "ns-3"], rows, "lrr")
+    write_table("model-vs-ns3", ["$S$", "Checker (ECMP)", "ns-3"], rows, "lrr")
 
 
 # ---------------------------------------------------------------------------------------
@@ -439,7 +439,7 @@ def by_size(flows):
 
 
 def workload_rows():
-    """One record per workload scenario and load, for every uniform sweep: the measured f
+    """One record per workload scenario and load, for every uniform sweep: the measured S
     and how the bypass changes small and large flows, each seed against its own baseline."""
     records = []
     for sweep, family, name in WORKLOADS:
@@ -500,7 +500,7 @@ def workloads():
         for _, s in scenarios[scenarios["family"] == family].sort_values("share").iterrows():
             rows.append((len(labels), s.sweep, s["name"]))
             # Two significant figures, written out: .2g alone gives 1e+02 for 100.
-            labels.append(f"{workload_label(family, s['name'])}, F = {float(f'{100 * s.share:.2g}'):g}%")
+            labels.append(f"{workload_label(family, s['name'])}, S = {float(f'{100 * s.share:.2g}'):g}%")
 
     # Each panel its own measure and scale.
     panels = [("fewer_timeouts", "Small flows:\nfewer timeouts"),
@@ -538,7 +538,7 @@ def workloads():
             rows.append([name + ("" if s.load == 0.5 else f" (load {s.load:g})"), pct(100 * s.share, 2 if s.share < 0.01 else 1),
                          f"{s.timeouts_none:.2f} $\\to$ {s.timeouts_shortest:.2f}", signed(s.clean_p99_change, 0),
                          signed(s.mean_change), signed(s.p1_change)])
-    write_table("uniform-workloads", ["Workload", "$F$", "Timeouts (\\%)", "Clean p99", "Large: mean", "Slowest 1\\%"],
+    write_table("uniform-workloads", ["Workload", "$S$", "Timeouts (\\%)", "Clean p99", "Large: mean", "Slowest 1\\%"],
                 rows, "lrcrrr")
 
 

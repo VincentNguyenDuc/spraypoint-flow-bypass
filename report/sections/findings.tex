@@ -106,7 +106,7 @@ no hotspot; it only frees capacity.
     and the rest are 1\,MB.
     WebSearch and Hadoop: published flow-size distributions, where
     flows up to the cutoff count as small.
-  $F$ is the measured share of bytes in small flows.}
+  $S$ is the measured share of bytes in small flows.}
   \label{fig:uniform-workloads}
 \end{figure*}
 
@@ -131,7 +131,7 @@ All of a neighboring pair's small flows now share one direct link,
 and in a permutation that pair carries all of its routers' traffic.
 In \autoref{fig:permutation-timeouts} the two lines match at low
 load, but from load 0.3 neighbors time out more often with the bypass,
-and the gap grows with load and with $F$: at the worst setting, about
+and the gap grows with load and with $S$: at the worst setting, about
 six times as often.
 Other pairs, which often have several shortest paths, suffer less.
 
@@ -140,7 +140,7 @@ Other pairs, which often have several shortest paths, suffer less.
   \includegraphics[width=\textwidth]{permutation-timeouts}
   \caption{Small flows between neighbors that wait for a timeout
     under permutation traffic, against load, at three small-byte shares
-  $F$.}
+  $S$.}
   \label{fig:permutation-timeouts}
 \end{figure*}
 
@@ -153,15 +153,15 @@ shows which: those with a single shortest path, the pairs the models
 single out.
 Their worst pair (open dots) loses about a third of its throughput,
 while pairs with three or more shortest paths gain on average.
-The slowest 1\% of large flows loses more as $F$ grows, up to three
-quarters of its throughput at $F$ = 30\%.
+The slowest 1\% of large flows loses more as $S$ grows, up to three
+quarters of its throughput at $S$ = 30\%.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{permutation-pairs}
   \caption{Large-flow throughput kept per router pair with the
     bypass, by the kind of pair the models classify, at the worst
-    setting ($F$ = 30\%, load 0.4).
+    setting ($S$ = 30\%, load 0.4).
   Filled dots: the mean over pairs and seeds; open dots: the worst pair.}
   \label{fig:permutation-pairs}
 \end{figure}
@@ -172,7 +172,7 @@ quarters of its throughput at $F$ = 30\%.
 \paragraph{Flow level.}
 \autoref{fig:model-throughput} compares the models with the checker.
 At the paper's scale (left) both track it closely: the best split
-keeps everything up to $F \approx 5\%$, as $\max(1/\sumu, Fd/c)$
+keeps everything up to $S \approx 5\%$, as $\max(1/\sumu, Sd/c)$
 predicts, then falls fast, while ECMP pays from the first percent.
 On our network (right) both models are optimistic, because many
 single-path pairs share a link, which the models ignore.
@@ -181,7 +181,7 @@ single-path pairs share a link, which the models ignore.
   \centering
   \includegraphics[width=\linewidth]{model-throughput}
   \caption{Worst-case throughput kept with the bypass, against the
-    small-byte share $F$: the flow-level checker under ECMP and the
+    small-byte share $S$: the flow-level checker under ECMP and the
     best split, and the two models, at the paper's scale (left) and
     ours (right).
   Averaged over 10 permutations of each of 3 seeds.}
@@ -192,8 +192,8 @@ single-path pairs share a link, which the models ignore.
 The checker also predicts the load at which the busiest link fills,
 $L^* = (d/4)/r$, from its ECMP oversubscription $r$ on the permutation
 ns-3 runs.
-Without the bypass $L^* = 0.40$, and the bypass lowers it as $F$
-grows, to 0.28 at $F$ = 30\%.
+Without the bypass $L^* = 0.40$, and the bypass lowers it as $S$
+grows, to 0.28 at $S$ = 30\%.
 In ns-3 the slowest large flows lose most past $L^*$, and the cost
 starts a little before it, as expected when a few hashed flows load
 links less evenly than a fluid split.
@@ -219,7 +219,7 @@ saturation.
 So the models predict who pays, when, and how much the worst pair
 keeps.
 But they predict throughput, and the first cost ns-3 shows is latency:
-at the lowest $F$, where the slowest large flows lose little,
+at the lowest $S$, where the slowest large flows lose little,
 neighbors already time out about twice as often
 (\autoref{fig:permutation-timeouts}, left).
 Their direct link is a single queue, and short bursts overflow it
@@ -260,7 +260,7 @@ have pairs far above them.
 
 \paragraph{Takeaway.}
 The bypass is a good default for traffic that spreads over many
-pairs, with a small-flow cutoff of around 10\,KB, which keeps $F$
+pairs, with a small-flow cutoff of around 10\,KB, which keeps $S$
 below 1\% for both published workloads.
 Where a few pairs can carry most of the traffic, it needs a guard: a
 lower cutoff, or a bypass that stops once a pair's direct paths fill.

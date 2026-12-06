@@ -7,7 +7,7 @@
   \setlength{\tabcolsep}{4pt}
   \begin{tabular}{@{}llllll@{}}
     \toprule
-    Question & Tests & Traffic & Load & $F$ & Details \\
+    Question & Tests & Traffic & Load & $S$ & Details \\
     \midrule
     Does the gain hold as the fabric fills? & H1 & Uniform
     & 0.1--0.9 & 8.3\% & --- \\
@@ -25,7 +25,7 @@
     All are packet-level simulations except the last, which runs at
     flow level.
     Unless noted, 4 hosts per router, 90\% of flows small (10\,KB) and
-    the rest 1\,MB, so $F$ = 8.3\%.
+    the rest 1\,MB, so $S$ = 8.3\%.
     The published flow sizes are WebSearch~\cite{dctcp} and
   Hadoop~\cite{fbdc}.}
   \label{tab:sweeps}
@@ -66,11 +66,11 @@ router's hosts: the worst case for throughput~\cite{namyar}.
 
 \paragraph{Experiments.}
 Whether the hypotheses hold depends on three things: how busy the
-fabric is, how much of the traffic the bypass carries ($F$, the small
+fabric is, how much of the traffic the bypass carries ($S$, the small
 flows' share of bytes), and how concentrated the traffic is.
 Each experiment varies one or two of them to answer one question
 (\autoref{tab:sweeps}).
-We raise $F$ by making the small flows larger.
+We raise $S$ by making the small flows larger.
 Each setting runs on 3 topology seeds, with and without the bypass on
 the same flows, so each flow can be compared with itself.
 
@@ -102,7 +102,7 @@ switch splits traffic evenly over its next hops, as hashing switches do;
 under the \textbf{best split}, the paper's LP picks the split, with
 bypassed bytes kept on shortest paths (solved with
 Garg--K\"onemann~\cite{gargkonemann}).
-It does this for 10 permutations on each of 3 seeds, for each $F$.
+It does this for 10 permutations on each of 3 seeds, for each $S$.
 
 \subsection{Models}
 \label{sec:models}
@@ -118,7 +118,7 @@ $d = 64$).
     on $i$-hop paths in the worst case, a permutation; without the
     bypass, $r = 1/\sumu \approx 3.27$, or 19.6 links' worth per pair.
   \item $c$: a pair's number of edge-disjoint shortest paths.
-  \item $F$: the share of each pair's bytes in small, bypassed flows.
+  \item $S$: the share of each pair's bytes in small, bypassed flows.
 \end{itemize}
 
 \paragraph{Path length.}
@@ -143,17 +143,17 @@ What the bypass costs depends on how traffic is split over paths.
 
 \emph{Best split.}
 If each pair sends $x$ links' worth, then as long as its small bytes
-fit in its shortest paths, $F x \le c$, the bypass only claims
+fit in its shortest paths, $S x \le c$, the bypass only claims
 capacity the LP would fill first anyway; past that, the pair is
-capped at $x \le c/F$:
+capped at $x \le c/S$:
 \[
-  \text{oversubscription} = \max\!\Big( \frac{1}{\sumu},\ \frac{F d}{c} \Big),
+  \text{oversubscription} = \max\!\Big( \frac{1}{\sumu},\ \frac{S d}{c} \Big),
 \]
-which is free while $F < c/(d \sumu) = c/19.6$.
+which is free while $S < c/(d \sumu) = c/19.6$.
 A random permutation holds about 64 neighboring pairs and 60 2-hop
 pairs with $c = 1$, so even with ideal routing the bypass is free
-only while $F \lesssim 5\%$; above that, oversubscription grows as $F
-d$: 6.4 at $F = 10\%$, 12.8 at 20\%.
+only while $S \lesssim 5\%$; above that, oversubscription grows as $S
+d$: 6.4 at $S = 10\%$, 12.8 at 20\%.
 When two single-path pairs share a link, the threshold halves, to about 2.6\%.
 
 \emph{ECMP.}
@@ -163,9 +163,9 @@ would have cleared.
 If the busiest link carries $O_{\text{ecmp}}/d$ per unit of demand
 without the bypass,
 \[
-  \text{oversubscription}_{\text{ECMP}}(F) \approx O_{\text{ecmp}} (1
-  - F) + \frac{F d}{c},
+  \text{oversubscription}_{\text{ECMP}}(S) \approx O_{\text{ecmp}} (1
+  - S) + \frac{S d}{c},
 \]
-so under ECMP the bypass costs throughput at every $F$, not only past 5\%.
+so under ECMP the bypass costs throughput at every $S$, not only past 5\%.
 On our network ($d^2/n = 1$), single-path pairs are common and often
 share links, which both formulas ignore.

@@ -1,7 +1,7 @@
 # Settings shared by the small-size sweeps, so that their results can be compared.
 #
-# Raises the small flows' share of bytes f by making the small flows larger: 90% of flows
-# at 50 KB or 100 KB, the rest at 1 MB, which gives f = 31% and 47%, past 07-share-sweep's
+# Raises the small flows' share of bytes S by making the small flows larger: 90% of flows
+# at 50 KB or 100 KB, the rest at 1 MB, which gives S = 31% and 47%, past 07-share-sweep's
 # 30%.  A flow counts as small up to its small size.  Uniform traffic on the
 # 03-load-sweep network.
 NETWORK=(--nodes=256 --degree=16 --waypoints=4 --nextHops=2 --hostsPerRouter=4)

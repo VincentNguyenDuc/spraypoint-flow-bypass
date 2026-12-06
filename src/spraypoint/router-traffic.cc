@@ -66,7 +66,7 @@ RouterTraffic::RouterTraffic(RouterTrafficKind kind,
                              least,
                              nodes);
 
-    // The first count routers of a random order, sorted, so that a = 1 keeps every
+    // The first count routers of a random order, sorted, so that f = 1 keeps every
     // router in its own place.
     std::vector<uint32_t> order(nodes);
     std::iota(order.begin(), order.end(), 0);
@@ -87,7 +87,7 @@ RouterTraffic::RouterTraffic(RouterTrafficKind kind,
     }
     if (kind == RouterTrafficKind::MATCHINGS)
     {
-        // A matching over the active routers' indices: at a = 1, RandomMatching itself.
+        // A matching over the active routers' indices: at f = 1, RandomMatching itself.
         const auto matching = RandomMatching(count, seed);
         m_partner.assign(nodes, nodes);
         for (uint32_t i = 0; i < count; ++i)

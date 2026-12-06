@@ -242,7 +242,7 @@ CheckRouterTraffic()
         }
     }
 
-    // At a = 1, matchings are router-permutation's pairs, and clique is all pairs.
+    // At f = 1, matchings are router-permutation's pairs, and clique is all pairs.
     const rng::RouterTraffic matchings(rng::RouterTrafficKind::MATCHINGS,
                                        routers,
                                        1.0,

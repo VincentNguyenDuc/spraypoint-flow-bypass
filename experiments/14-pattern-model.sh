@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The paper's traffic patterns (§9.3) in the flow-level model, with no ns-3: ECMP
-# oversubscription under clique, hubs, and matchings as their active fraction a grows,
-# with no bypass and with the shortest-path bypass at several small-byte shares F.  As in
-# the paper's Figure 13, 100 random matrices per pattern and a.  Runs at our scale and at
+# oversubscription under clique, hubs, and matchings as their active fraction f grows,
+# with no bypass and with the shortest-path bypass at several small-byte shares S.  As in
+# the paper's Figure 13, 100 random matrices per pattern and f.  Runs at our scale and at
 # the paper's; each run takes seconds but uses every core, so leave JOBS at 1.
 PROGRAM_NAME=bypass-model
 source "$(dirname "$0")/common.sh"

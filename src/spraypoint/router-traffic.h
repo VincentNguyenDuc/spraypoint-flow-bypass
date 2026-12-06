@@ -11,16 +11,16 @@ namespace rng
 {
 
 // The paper's three basic traffic patterns (§9.3), between ToRs, each with an active
-// fraction a of the routers (the paper's f):
+// fraction f of the routers, as the paper calls it:
 //
-// - clique:    a random a-fraction of the routers send to each other, all to all.
-// - hubs:      a random a-fraction of the routers are hubs, which send to and receive
+// - clique:    a random f-fraction of the routers send to each other, all to all.
+// - hubs:      a random f-fraction of the routers are hubs, which send to and receive
 //              from every other router; routers that are not hubs do not talk.
-// - matchings: a random a-fraction of the routers each send to one partner among them,
+// - matchings: a random f-fraction of the routers each send to one partner among them,
 //              a random permutation with no fixed points, as in RandomMatching.
 //
 // As in the paper, every router pair with traffic carries the same demand, scaled so
-// that the busiest routers send and receive at their full rate.  At a = 1, clique is
+// that the busiest routers send and receive at their full rate.  At f = 1, clique is
 // uniform traffic, and matchings is RandomMatching(nodes, seed) itself, the pairs of
 // the router-permutation pattern.  Shared by the flow-level model and the simulator, so
 // both see the same pairs for the same seed.
