@@ -16,6 +16,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.ticker import FixedLocator, NullLocator  # noqa: E402
 
@@ -26,13 +27,13 @@ SWEEP = "02-pattern-model"
 PATTERNS = ["clique", "hubs", "matchings"]
 PATTERN_TITLES = {"clique": "Clique", "hubs": "Hubs", "matchings": "Matchings"}
 # The active fractions f that 04-patterns runs in ns-3.
-ACTIVE = [0.2, 0.5, 1.0]
-# Small-byte shares to show: the default workload's, 04-patterns' (and 03-permutation's
-# largest), and every flow bypassed.
-SHARES = [0.083, 0.3, 1.0]
+ACTIVE = [0.2, 1.0]
+# The small-byte shares that 03-permutation and 04-patterns run in ns-3: 1 KB, 10 KB and
+# 47.6 KB small flows.
+SHARES = [0.0089, 0.083, 0.3]
 # Blue without the bypass, as in every figure; with it, S is a magnitude, so one orange
 # hue light to dark from the report's bypass orange (OKLab lightness 0.70, 0.58, 0.33).
-SERIES_COLORS = {0.0: common.MODE_COLORS["none"], 0.083: "#f47230", 0.3: "#c4511a", 1.0: "#5a2206"}
+SERIES_COLORS = {0.0: common.MODE_COLORS["none"], 0.0089: "#f47230", 0.083: "#c4511a", 0.3: "#5a2206"}
 NETWORKS = {128: "Our network: 128 routers of degree 20, 6 hosts each",
             1000: "The paper's scale: 1,000 routers of degree 64"}
 # On our network a router's 6 hosts offer at most 6/20 of its fabric rate, so the
@@ -59,12 +60,12 @@ def load(batch):
 
 
 def series_label(share):
-    return "No bypass" if share == 0 else f"Bypass, S = {share * 100:g}%"
+    return "No bypass" if share == 0 else f"Bypass, S = {round(share * 100, 1):g}%"
 
 
 def plot(runs, nodes, out):
     common.setup_plots()
-    figure, axes = plt.subplots(len(ACTIVE), len(PATTERNS), figsize=(7.0, 6.2), sharex="col", sharey=True)
+    figure, axes = plt.subplots(len(ACTIVE), len(PATTERNS), figsize=(7.0, 1.0 + 1.75 * len(ACTIVE)), sharex="col", sharey=True)
     network = runs[runs["nodes"] == nodes]
     for row, active in enumerate(ACTIVE):
         for col, pattern in enumerate(PATTERNS):
@@ -72,7 +73,7 @@ def plot(runs, nodes, out):
             axis.grid(axis="x", color=common.GRID_COLOR, linewidth=0.8)
             for share in [0.0, *SHARES]:
                 values = network[(network["pattern"] == pattern) & (network["active_fraction"] == active)
-                                 & (network["share"] == share)]["ecmp_r"]
+                                 & np.isclose(network["share"], share)]["ecmp_r"]
                 axis.ecdf(values, color=SERIES_COLORS[share], linewidth=1.8, label=series_label(share))
             if row == 0:
                 axis.set_title(PATTERN_TITLES[pattern], loc="left", fontweight="bold", pad=14)
