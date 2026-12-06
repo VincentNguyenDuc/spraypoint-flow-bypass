@@ -104,8 +104,4 @@ cmake --build build --target format            # format the C++ code before comm
 - **Add a test:** create `test/<name>/` with a `CMakeLists.txt`, and add it to `test/CMakeLists.txt`.
 - **Run with other settings:** pass options to a program in `build/bin/`. `--PrintHelp` lists the options of `tcp-experiment` and `tcp-bypass`, and `--help` lists those of `spraypoint-verifier` and `bypass-model`.
 
-The simulator supports `uniform`, `permutation` (cyclic host-ID shift), `router-permutation` (seeded router partners), the paper's router-level `clique`, `hubs`, and `matchings` with `--activeFraction` (`src/spraypoint/router-traffic.h`, shared with `bypass-model`), `hotspot`, and `incast` traffic. Each run's `flows.csv` records every flow's endpoints, size, start and finish times and data retransmissions, and `links.csv` records each port's load and drops.
-
-## To do
-
-- **Count timeouts exactly.** Timeouts are now inferred from completion time and `data_retransmissions` (`experiments/analysis/common.py`). Per-flow TCP counters of data retransmission timer firings and SYN/SYN-ACK retries would make them exact and tell a timeout from a fast retransmit. Yusong implemented these in commit `4c6baaa` (`src/tcp/tcp-diagnostics.{h,cc}`, removed in `453fe48` so new runs match the existing batches); restoring them means rerunning the sweeps.
+The simulator supports `uniform`, `permutation` (cyclic host-ID shift), `router-permutation` (seeded router partners), the paper's router-level `clique`, `hubs`, and `matchings` with `--activeFraction` (`src/spraypoint/router-traffic.h`, shared with `bypass-model`), `hotspot`, and `incast` traffic. Each run's `flows.csv` records every flow's endpoints, size, start and finish times, data retransmissions, and its timeouts counted exactly (`syn_retransmissions` for a lost SYN or SYN-ACK, `data_timeouts` for retransmission-timer firings), and `links.csv` records each port's load and drops.

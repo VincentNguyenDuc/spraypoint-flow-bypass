@@ -428,6 +428,9 @@ TcpExperiment::StartFlow(uint32_t index)
     m_active[index] = ActiveFlow{DynamicCast<PacketSink>(sink.Get(0)),
                                  DynamicCast<BulkSendApplication>(source.Get(0))};
 
+    // The source's socket exists once its application starts, in this time step; it sent
+    // its first SYN then, and no retransmission can happen within a nanosecond.
+    Simulator::Schedule(NanoSeconds(1), &TcpExperiment::WatchSource, this, index);
     if (flow.small)
     {
         // PacketSink marks a socket only once the handshake completes, so the
@@ -453,6 +456,44 @@ TcpExperiment::OnDataRetransmission(uint32_t index,
                                     Ptr<const TcpSocketBase>)
 {
     ++m_flows[index].dataRetransmissions;
+}
+
+void
+TcpExperiment::WatchSource(uint32_t index)
+{
+    const auto socket = DynamicCast<TcpSocketBase>(m_active.at(index).source->GetSocket());
+    NS_ABORT_MSG_IF(!socket, "flow " << index << " has no TCP socket 1 ns after it started");
+    socket->TraceConnectWithoutContext("Tx",
+                                       MakeCallback(&TcpExperiment::OnSourceTx, this).Bind(index));
+    socket->TraceConnectWithoutContext("CongState",
+                                       MakeCallback(&TcpExperiment::OnCongState, this).Bind(index));
+}
+
+void
+TcpExperiment::OnSourceTx(uint32_t index,
+                          Ptr<const Packet>,
+                          const TcpHeader& header,
+                          Ptr<const TcpSocketBase>)
+{
+    // Connected after the first SYN, so every SYN seen here is a retry.  ns-3's listener
+    // never resends a SYN-ACK, so a lost SYN-ACK also ends in a SYN retry.
+    if ((header.GetFlags() & TcpHeader::SYN) && !(header.GetFlags() & TcpHeader::ACK))
+    {
+        ++m_flows[index].synRetransmissions;
+    }
+}
+
+void
+TcpExperiment::OnCongState(uint32_t index,
+                           TcpSocketState::TcpCongState_t,
+                           TcpSocketState::TcpCongState_t state)
+{
+    // Only ReTxTimeout enters CA_LOSS.  A second RTO before leaving it is not counted, so
+    // this counts timeout episodes.
+    if (state == TcpSocketState::CA_LOSS)
+    {
+        ++m_flows[index].dataTimeouts;
+    }
 }
 
 void
@@ -728,7 +769,7 @@ TcpExperiment::WriteFlows(const std::string& path) const
 {
     std::ofstream file(path);
     file << "flow,source_router,destination_router,adjacent,small,bytes,start_ns,finish_ns,"
-            "data_retransmissions\n";
+            "data_retransmissions,syn_retransmissions,data_timeouts\n";
     for (size_t index = 0; index < m_flows.size(); ++index)
     {
         const auto& flow = m_flows[index];
@@ -740,7 +781,8 @@ TcpExperiment::WriteFlows(const std::string& path) const
         {
             file << flow.finish.GetNanoSeconds();
         }
-        file << "," << flow.dataRetransmissions << "\n";
+        file << "," << flow.dataRetransmissions << "," << flow.synRetransmissions << ","
+             << flow.dataTimeouts << "\n";
     }
     if (!file.flush())
     {

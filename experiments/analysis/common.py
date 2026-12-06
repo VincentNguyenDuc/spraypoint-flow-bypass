@@ -253,21 +253,23 @@ def load_flows(runs, trim=TRIM_FRACTION):
 
 
 def _timeouts(flows, min_rto_us):
-    """Which timeout, if any, a small flow waited for, inferred from its completion time:
-    "handshake" for a lost SYN or SYN-ACK, "data" for a retransmission timeout, or "none".
+    """Which timeout, if any, a flow waited for: "handshake" for a lost SYN or SYN-ACK,
+    "data" for a retransmission timeout, "unfinished", or "none".
 
-    A small flow that loses nothing finishes in well under the minimum RTO, so one that
-    took at least the connection timeout lost its handshake, and one that took at least
-    the minimum RTO and retransmitted data waited for a data timeout.  Requiring the
-    retransmission keeps flows that were merely slow from queueing, as larger small flows
-    can be, out of the timeouts; it can't tell a timeout from a fast retransmit, so a slow
-    flow that had only a fast retransmit still counts (see timeout_caveat).  Large flows
-    can take longer than an RTO from queueing alone, so they get "unknown" unless they
-    waited for the connection timeout.
-
-    TODO: count timeouts exactly instead, with per-flow TCP counters of data
-    retransmission timer firings and SYN/SYN-ACK retries (see the README's To do)."""
+    Runs since the simulator counts them (syn_retransmissions and data_timeouts in
+    flows.csv) use the counts, for every flow.  Older runs infer them for small flows from
+    completion time: a small flow that loses nothing finishes in well under the minimum
+    RTO, so one that took at least the connection timeout lost its handshake, and one that
+    took at least the minimum RTO and retransmitted data waited for a data timeout (see
+    timeout_caveat).  There, large flows get "unknown" unless they waited for the
+    connection timeout."""
     fct = flows["fct_us"]
+    if "data_timeouts" in flows:
+        return np.select(
+            [~np.isfinite(fct), flows["syn_retransmissions"] > 0, flows["data_timeouts"] > 0],
+            ["unfinished", "handshake", "data"],
+            "none",
+        )
     small = flows["small"] == 1
     retransmitted = flows["data_retransmissions"] > 0
     return np.select(
@@ -280,6 +282,8 @@ def _timeouts(flows, min_rto_us):
 def timeout_caveat(flows):
     """A warning when these flows' small flows are larger than the 10 KB the timeout
     inference was designed for, or None."""
+    if "data_timeouts" in flows:
+        return None
     largest = flows.loc[flows["small"] == 1, "bytes"].max()
     if largest > 10_000:
         return (f"Timeouts are inferred from completion time: a data timeout needs at least 1 ms and a "
