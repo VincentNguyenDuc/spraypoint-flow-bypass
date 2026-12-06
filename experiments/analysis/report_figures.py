@@ -499,7 +499,8 @@ def workloads():
         labels.append(header)
         for _, s in scenarios[scenarios["family"] == family].sort_values("share").iterrows():
             rows.append((len(labels), s.sweep, s["name"]))
-            labels.append(f"{workload_label(family, s['name'])}, F = {100 * s.share:.2g}%")
+            # Two significant figures, written out: .2g alone gives 1e+02 for 100.
+            labels.append(f"{workload_label(family, s['name'])}, F = {float(f'{100 * s.share:.2g}'):g}%")
 
     # Each panel its own measure and scale.
     panels = [("fewer_timeouts", "Small flows:\nfewer timeouts"),

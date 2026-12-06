@@ -59,8 +59,10 @@ Unless a note says otherwise, a run has 256 routers of degree 16 with 4 hosts ea
 | `09-small-size` | H2 with larger small flows | uniform | 50 or 100 KB small flows (f 31%, 47%); load 0.3–0.7 | 561–563 | a flow counts as small up to its small size |
 | `10-websearch` | H2 on a published workload | uniform | small-flow cutoff 10 KB, 100 KB, 1 MB; load 0.3–0.7 | 561–563 | WebSearch flow sizes |
 | `11-hadoop` | H2 on a published workload | uniform | the same cutoffs; load 0.3–0.7 | 561–563 | Hadoop flow sizes |
+| `12-small-size-extended` | H2 with larger small flows still | uniform | 200 or 500 KB small flows (F 64%, 82%); load 0.3–0.7 | 561–563 | as `09-small-size` |
+| `13-all-bypassed` | H2 with every flow bypassed | uniform | load 0.3–0.7 | 561–563 | bypass only: every flow counts as small (F = 100%); `03-load-sweep-baseline` is its baseline |
 
-Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 03–07 from batch `remote/2026-11-20_150340_453fe48` with Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`; its `SOURCES.md` explains why the two can be mixed. It also holds runs of experiments the report no longer uses (01, 02, 04, 07 and 08), whose scripts have been removed. Since results are not committed, regenerating the figures needs that folder.
+Results are not committed. The report's figures and tables come from `experiments/analysis/report_figures.py`, which reads the batches pinned in it. Every sweep is pinned to the final data, `experiments/results/final/`, kept apart from working batches. It combines 03–07 from batch `remote/2026-11-20_150340_453fe48`, Yusong's 08–11 from `remote/2026-11-14_105332_5770a94-yusong`, and 12–13 from `remote/2026-12-05_130000_34e7a9a-dirty`; its `SOURCES.md` explains why they can be mixed. It also holds runs of experiments the report no longer uses (01, 02, 04, 07 and 08), whose scripts have been removed. Since results are not committed, regenerating the figures needs that folder.
 
 ## Workflow
 
@@ -82,6 +84,9 @@ JOBS=6 experiments/10-websearch-baseline.sh    # published flow-size distributio
 JOBS=6 experiments/10-websearch-bypass.sh
 JOBS=4 experiments/11-hadoop-baseline.sh
 JOBS=4 experiments/11-hadoop-bypass.sh
+JOBS=4 experiments/12-small-size-extended-baseline.sh  # larger small flows still
+JOBS=4 experiments/12-small-size-extended-bypass.sh
+JOBS=4 experiments/13-all-bypassed-bypass.sh   # every flow bypassed
 experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py  # the report's figures and tables
 (cd report && latexmk)                         # the report PDF
 cmake --build build --target format            # format the C++ code before committing
