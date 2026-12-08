@@ -87,13 +87,11 @@ and its minimum over pairs, the \textbf{worst pair}.
 \label{sec:checker}
 The checker builds the same topology and Spraypoint tables as the
 simulator and finds for every router pair its shortest distance and
-$c$, its number of edge-disjoint shortest paths.
+$k$, its number of edge-disjoint shortest paths.
 It then sends a traffic matrix as steady rates and finds the busiest
-link, which gives the oversubscription, in two ways: under
-\textbf{ECMP}, each switch splits traffic evenly over its next hops, as
-hashing switches do; under the \textbf{best split}, the paper's LP
-picks the split, with bypassed bytes kept on shortest paths (solved
-with Garg--K\"onemann~\cite{gargkonemann}).
+link, which gives the oversubscription as the paper does: its LP
+picks each pair's split over paths, with bypassed bytes kept on
+shortest paths (solved with Garg--K\"onemann~\cite{gargkonemann}).
 
 \subsection{Models}
 \label{sec:models}
@@ -108,7 +106,7 @@ $d = 64$).
   \item $\mu_i d$: the rate, in links' worth, that a pair can send
     on $i$-hop paths in the worst case, a permutation; without the
     bypass, $r = 1/\sumu \approx 3.27$, or 19.6 links' worth per pair.
-  \item $c$: a pair's number of edge-disjoint shortest paths.
+  \item $k$: a pair's number of edge-disjoint shortest paths.
   \item $S$: the share of each pair's bytes in small, bypassed flows.
 \end{itemize}
 
@@ -118,46 +116,31 @@ distance: 6.4\% of pairs are at 1 hop, 92.2\% at 2 and 1.4\% at 3, a
 mean of 1.95 hops against Spraypoint's 3.61.
 
 \paragraph{Shortest paths per pair.}
-The bypass spreads a pair's small flows over its $c$ edge-disjoint
+The bypass spreads a pair's small flows over its $k$ edge-disjoint
 shortest paths.
-Neighbors have $c = 1$, the direct link.
+Neighbors have $k = 1$, the direct link.
 A 2-hop pair $s, t$ has one shortest path, $s \to w \to t$, for each
 common neighbor $w$; these are its $\mu_2$ paths.
 Each of $s$'s $d$ neighbors is also $t$'s with chance about $d/n$, so
 the count is roughly Poisson with mean $d^2/n = 4.1$.
 It is exactly 1 with chance $4.1\,e^{-4.1} \approx 7\%$, so about 6\%
-of all pairs also have $c = 1$: with neighbors, about 12\% of pairs
+of all pairs also have $k = 1$: with neighbors, about 12\% of pairs
 have a single shortest path.
 
 \paragraph{Oversubscription.}
-What the bypass costs depends on how traffic is split over paths.
-
-\emph{Best split.}
 If each pair sends $x$ links' worth, then as long as its small bytes
-fit in its shortest paths, $S x \le c$, the bypass only claims
+fit in its shortest paths, $S x \le k$, the bypass only claims
 capacity the LP would fill first anyway; past that, the pair is
-capped at $x \le c/S$:
+capped at $x \le k/S$:
 \[
-  \text{oversubscription} = \max\!\Big( \frac{1}{\sumu},\ \frac{S d}{c} \Big),
+  \text{oversubscription} = \max\!\Big( \frac{1}{\sumu},\ \frac{S d}{k} \Big),
 \]
-which is free while $S < c/(d \sumu) = c/19.6$.
+which is free while $S < k/(d \sumu) = k/19.6$.
 A random permutation holds about 64 neighboring pairs and 60 2-hop
-pairs with $c = 1$, so even with ideal routing the bypass is free
+pairs with $k = 1$, so even with ideal routing the bypass is free
 only while $S \lesssim 5\%$; above that, oversubscription grows as $S
 d$: 6.4 at $S = 10\%$, 12.8 at 20\%.
 
-\emph{ECMP.}
-Switches split traffic evenly whatever the load, so bypass traffic
-adds to Spraypoint's own uneven load rather than filling room an LP
-would have cleared.
-If the busiest link carries $O_{\text{ecmp}}/d$ per unit of demand
-without the bypass,
-\[
-  \text{oversubscription}_{\text{ECMP}}(S) \approx O_{\text{ecmp}} (1
-  - S) + \frac{S d}{c},
-\]
-so under ECMP the bypass costs throughput at every $S$, not only past 5\%.
-
-Both formulas assume that two single-path pairs rarely share a link,
+The formula assumes that two single-path pairs rarely share a link,
 which needs $d^2/n$ well above 1: it is 4.1 at the paper's scale and
 3.1 on our network.

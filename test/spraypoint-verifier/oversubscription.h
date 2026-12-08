@@ -81,7 +81,7 @@ class OversubscriptionSolver
 
     // Shortest-path hops from source to destination.
     uint32_t Distance(uint32_t source, uint32_t destination) const;
-    // c: edge-disjoint shortest paths from source to destination.
+    // k: edge-disjoint shortest paths from source to destination (the CSV's c column).
     uint32_t ShortestEdgeDisjointPaths(uint32_t source, uint32_t destination) const;
 
   private:
