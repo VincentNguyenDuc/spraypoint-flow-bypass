@@ -8,8 +8,9 @@
 PROGRAM_NAME=bypass-model
 source "$(dirname "$0")/common.sh"
 
-# Finer steps around the knees: about 5% at the paper's scale and 10-15% at ours.
-SHARES=0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3
+# S from 0 to 30% in steps of 1%, so the knees (about 5% at the paper's scale and 15% at
+# ours) fall on the grid.  awk rather than seq: BSD seq -s leaves a trailing comma.
+SHARES=$(awk 'BEGIN { for (i = 0; i <= 30; i++) printf "%s%g", (i ? "," : ""), i / 100 }')
 
 # Our scale first: it takes seconds, while each paper-scale run takes about 20 minutes.
 for seed in 561 562 563; do

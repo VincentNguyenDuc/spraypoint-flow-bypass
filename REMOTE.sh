@@ -3,6 +3,7 @@
 #
 #   ./REMOTE.sh start    send the current commit to the server and start REPRODUCE.sh there
 #   ./REMOTE.sh start --new    the same, but in a new batch of results
+#   ./REMOTE.sh start [--new] <experiment>...  only these experiments/<name>.sh, in order
 #   ./REMOTE.sh status   show whether it is running, and the end of its log
 #   ./REMOTE.sh logs     follow its log; Ctrl-C stops following, not the run
 #   ./REMOTE.sh stop     stop the run; start again later to continue where it stopped
@@ -70,15 +71,29 @@ EOF
 }
 
 start() {
-    local new_batch=
-    case "${1:-}" in
-        "") ;;
-        --new) new_batch=1 ;;
-        *)
-            echo "error: unknown option $1" >&2
-            exit 1
-            ;;
-    esac
+    local new_batch= experiments=() argument
+    for argument in "$@"; do
+        case "$argument" in
+            --new) new_batch=1 ;;
+            -*)
+                echo "error: unknown option $argument" >&2
+                exit 1
+                ;;
+            *)
+                if ! git cat-file -e "HEAD:experiments/$argument.sh" 2> /dev/null; then
+                    echo "error: no experiments/$argument.sh in the commit to send" >&2
+                    exit 1
+                fi
+                experiments+=("$argument")
+                ;;
+        esac
+    done
+    # Everything, or only the named experiments; each experiment script builds its own
+    # program.  The names were checked above, so they need no quoting.
+    local command=./REPRODUCE.sh
+    if [ ${#experiments[@]} -gt 0 ]; then
+        command="bash -c 'for experiment in ${experiments[*]}; do experiments/\$experiment.sh || exit 1; done'"
+    fi
     if [ -n "$(git status --porcelain)" ]; then
         echo "warning: uncommitted changes are not sent; the server runs $(git rev-parse --short HEAD)" >&2
     fi
@@ -111,9 +126,9 @@ rm .push.bundle
 
 mkdir -p experiments/results
 RESULTS_MACHINE=remote NEW_BATCH=$new_batch JOBS=$(printf %q "$REMOTE_JOBS") \\
-    nohup ./REPRODUCE.sh >> \"\$log\" 2>&1 < /dev/null &
+    nohup $command >> \"\$log\" 2>&1 < /dev/null &
 echo \$! > \"\$pidfile\"
-echo \"Started on \$(hostname) with JOBS=$REMOTE_JOBS; follow it with ./REMOTE.sh logs\"
+echo \"Started ${experiments[*]:-REPRODUCE.sh} on \$(hostname) with JOBS=$REMOTE_JOBS; follow it with ./REMOTE.sh logs\"
 "
 }
 
@@ -180,7 +195,7 @@ case "${1:-}" in
     start) start "${@:2}" ;;
     status | logs | stop | fetch | shell) "$1" ;;
     *)
-        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 1
         ;;
 esac
