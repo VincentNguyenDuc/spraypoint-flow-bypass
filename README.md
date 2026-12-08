@@ -32,9 +32,9 @@ flowchart TD
 - **TCP bypass (`src/tcp-bypass/`):** the same experiment, except that small flows can skip the spray step. It adds only that routing decision, through the two extension points the TCP experiment offers: `TcpExperiment::CreateRouting` picks each router's routing, and `SpraypointRouting::SelectNextHop` picks a packet's next hop. A new routing variant can follow the same pattern as a separate program.
 - **Tests (`test/`):** one folder per test. The verifier compares the core with the paper, without ns-3; `bypass-model` checks the bypass's models on the same tables, and its output is experiment data (`01-bypass-model`, `02-pattern-model`). `load-aware-bypass` is a standalone flow-level comparison, not run by `ctest` or by any experiment: it prints the worst-case ECMP oversubscription with the bypass, and with a load-aware variant in which large flows' spray step avoids the links that small flows use.
 - **Experiments (`experiments/`):** one script per experiment; see below.
-- **Analysis (`experiments/analysis/`):** `report_figures.py` reads the final data and writes the report's figures and tables, through the loaders and the shared figure style in `common.py`.
+- **Analysis (`experiments/analysis/`):** `common.py` loads a batch's results: runs, flows, links, and the flow-level model checks.
 - **Report (`report/`):** the LaTeX report.
-- `REPRODUCE.sh` runs every step, from building to the report; `REMOTE.sh` runs it on a server over SSH; `cmake/Ns3.cmake` fetches and builds ns-3.
+- `REPRODUCE.sh` runs every step, from building to the experiments; `REMOTE.sh` runs it on a server over SSH; `cmake/Ns3.cmake` fetches and builds ns-3.
 
 ### How experiments run
 
@@ -58,11 +58,11 @@ Unless a note says otherwise, a run has 128 routers of degree 20 with 6 hosts ea
 | `03-permutation` | H2 in the worst case, and the models against ns-3 | router permutation | S 0.9, 8.3 or 30% (1, 10 or 47.6 KB small flows); load 0.2–0.4 | 561–563 | every router sends to one partner, matching 0 of `01-bypass-model`; 54 runs |
 | `04-patterns` | H1 and H2 from uniform to concentrated traffic | clique, hubs, matchings | active fraction f 20 or 100%; S 0.9, 8.3 or 30%; load 0.3, 0.6, 0.9 | 561–563 | S as in `03-permutation`; load is the busiest routers' hosts'; at f = 100% clique and hubs are uniform traffic and matchings a permutation; 324 runs |
 
-Results are not committed. The report's three figures and its tables come from `experiments/analysis/report_figures.py`, which reads one batch pinned in it (`REPORT_BATCH=<path>` reads another, such as a local test batch); `experiments/analysis/pattern_model.py` plots 02's CDFs into the batch itself. The earlier results, `experiments/results/final/`, ran on the earlier network (256 routers of degree 16, 4 hosts each, below the paper's regime) with the earlier numbering (03–13), and the report no longer uses them; their scripts are in the history at commit `55e8c88` (`git show 55e8c88:experiments/`), and its `SOURCES.md` says which batches they came from.
+Results are not committed. The earlier results, `experiments/results/final/`, ran on the earlier network (256 routers of degree 16, 4 hosts each, below the paper's regime) with the earlier numbering (03–13), and the report no longer uses them; their scripts are in the history at commit `55e8c88` (`git show 55e8c88:experiments/`), and its `SOURCES.md` says which batches they came from.
 
 ## Workflow
 
-`./REPRODUCE.sh` runs everything below in order, from building to the report. The individual steps are:
+`./REPRODUCE.sh` runs everything below in order, from building to the experiments. The individual steps are:
 
 ```bash
 cmake -B build                                 # configure
@@ -73,13 +73,10 @@ JOBS=1 experiments/01-bypass-model.sh           # flow-level model check; each r
 JOBS=1 experiments/02-pattern-model.sh          # the paper's traffic patterns, flow level
 JOBS=5 experiments/03-permutation.sh            # permutation around saturation; JOBS runs at once
 JOBS=5 experiments/04-patterns.sh               # the same patterns in ns-3
-experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py  # the report's figures and tables
-(cd report && latexmk)                         # the report PDF
 cmake --build build --target format            # format the C++ code before committing
 ```
 
 - **Reproduce an experiment:** run its script. It builds what it needs, and rerunning skips finished runs, so an interrupted experiment picks up where it stopped.
-- **Regenerate the report's figures and tables:** run `python3 -m venv experiments/analysis/.venv && experiments/analysis/.venv/bin/pip install -r experiments/analysis/requirements.txt` once, then `experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py`. It reads `experiments/results/final/` and writes to `report/figures/` and `report/tables/`.
 - **Run on a server:** copy `.env.example` to `.env` and fill in the login, then run `./REMOTE.sh start`. It sends the current commit and runs `./REPRODUCE.sh` there, which keeps going after you disconnect. `./REMOTE.sh status` or `logs` shows its progress, and `./REMOTE.sh fetch` copies the results into `experiments/results/remote/`. The server needs `git`, `cmake`, `make`, a C++ compiler, and `python3` with `venv`, and password logins need `sshpass` locally (`brew install sshpass`).
 - **Add an experiment:** copy a script in `experiments/` and change its settings.
 - **Add a test:** create `test/<name>/` with a `CMakeLists.txt`, and add it to `test/CMakeLists.txt`.

@@ -1,22 +1,20 @@
 """Loads experiment results from one batch,
-experiments/results/<machine>/<batch>/<experiment>/<run>/, for report_figures.py, and
-holds the figures' shared look."""
+experiments/results/<machine>/<batch>/<experiment>/<run>/, for the exploration notebooks
+in explore/."""
 
 import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import matplotlib.colors
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS_ROOT = ROOT / "experiments" / "results"
 
-# The sweep the loaders read, 03-load-sweep unless SWEEP says otherwise; report_figures.py
-# calls select for each sweep it reads.
+# The sweep the loaders read, 03-load-sweep unless SWEEP says otherwise; the notebooks call
+# select for each sweep they read.
 SWEEP = os.environ.get("SWEEP", "03-load-sweep")
 BASELINE_EXPERIMENT = f"{SWEEP}-baseline"
 BYPASS_EXPERIMENT = f"{SWEEP}-bypass"
@@ -65,8 +63,8 @@ MACHINE, BATCH = RESULTS.parent.name, RESULTS.name
 
 def select(sweep, results_dir):
     """Points every loader and table at one sweep in one batch, as if the module had been
-    imported with SWEEP=sweep and RESULTS_DIR=results_dir.  For scripts that read several
-    sweeps, such as experiments/analysis/report_figures.py."""
+    imported with SWEEP=sweep and RESULTS_DIR=results_dir.  For notebooks that read several
+    sweeps."""
     global SWEEP, BASELINE_EXPERIMENT, BYPASS_EXPERIMENT, SETTINGS, SETTING, SETTING_LABEL
     global RESULTS, MACHINE, BATCH
     SWEEP = sweep
@@ -85,31 +83,6 @@ TRIM_FRACTION = 0.1
 # report sets aside (Section 3); load_runs skips such runs.
 MODES = ["none", "shortest"]
 MODE_NAMES = {"none": "No bypass", "shortest": "Shortest-path bypass"}
-# One color scheme for every figure.  Hue says which routing a mark shows, blue without
-# the bypass and orange with it; gray marks a reference, such as a model or the 0% and
-# 100% lines.  The two hues stay apart under color blindness, and markers also tell the
-# modes apart.
-MODE_COLORS = {"none": "#257de0", "shortest": "#f47230"}
-MODE_MARKERS = {"none": "o", "shortest": "^"}
-# With the bypass, S is a magnitude, so its values take one orange hue from light to dark,
-# from the bypass orange (OKLab lightness 0.70, 0.58, 0.33): 1 KB, 10 KB and 47.6 KB small
-# flows, S = 0.9, 8.3 and 30%.
-SHARE_COLORS = {0.0089: "#f47230", 0.0826: "#c4511a", 0.3: "#5a2206"}
-
-
-def share_color(share):
-    """The color of the S in SHARE_COLORS nearest share."""
-    return SHARE_COLORS[min(SHARE_COLORS, key=lambda s: abs(s - share))]
-
-
-def share_label(share):
-    """S as a percentage, to one decimal: 0.9%, 8.3%, 30%."""
-    return f"S = {round(100 * share, 1):g}%"
-INK = "#191919"
-SECONDARY_INK = "#666666"
-REFERENCE_COLOR = "#666666"
-GRID_COLOR = "#e7e7e7"
-AXIS_COLOR = "#c2c2c2"
 SMALL_CLASSES = ["small_adjacent", "small_other"]
 
 # The handshake timeout is this many minimum RTOs: see ConnTimeout in
@@ -445,57 +418,3 @@ def path_table(runs):
         for hops, fraction in lengths.items()
     ]
     return pd.DataFrame(rows)
-
-
-def setup_plots():
-    """The shared look: white surface, hairline horizontal grid, no left spine or y ticks
-    (the grid carries the values), gray axis text, and markers ringed in white so they
-    stay legible where they cross a line."""
-    plt.rcParams.update(
-        {
-            "figure.dpi": 110,
-            "figure.facecolor": "white",
-            "axes.facecolor": "white",
-            "savefig.facecolor": "white",
-            "axes.edgecolor": AXIS_COLOR,
-            "axes.linewidth": 0.8,
-            "axes.labelcolor": SECONDARY_INK,
-            "axes.titlecolor": INK,
-            "axes.titlesize": 11,
-            "axes.labelsize": 10,
-            "axes.grid": True,
-            "axes.grid.axis": "y",
-            "axes.axisbelow": True,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "axes.spines.left": False,
-            "grid.color": GRID_COLOR,
-            "grid.linewidth": 0.8,
-            "xtick.color": SECONDARY_INK,
-            "ytick.color": SECONDARY_INK,
-            "xtick.major.size": 3,
-            "xtick.major.width": 0.8,
-            "xtick.minor.size": 0,
-            "ytick.major.size": 0,
-            "ytick.minor.size": 0,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "legend.frameon": False,
-            "legend.fontsize": 9,
-            "lines.linewidth": 2,
-            "lines.markersize": 7,
-            "lines.markeredgecolor": "white",
-            "lines.markeredgewidth": 0.8,
-            "lines.solid_capstyle": "round",
-            "lines.solid_joinstyle": "round",
-        }
-    )
-
-
-def load_colors(values):
-    """Matplotlib's default colors (tab10: blue, orange, green, red, ...) for loads, in
-    order, as most papers' plots use them."""
-    values = sorted(set(values))
-    return {value: matplotlib.colors.to_hex(plt.get_cmap("tab10")(i)) for i, value in enumerate(values)}
-
-

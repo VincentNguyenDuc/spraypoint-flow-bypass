@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Reproduces everything from a fresh clone: builds the programs, runs all tests, runs
-# every experiment, and writes the report's figures and tables.
+# Reproduces everything from a fresh clone: builds the programs, runs all tests, and runs
+# every experiment.
 #
 # It stops at the first failure.  Rerunning is safe and continues where it stopped,
 # since finished experiment runs are skipped, unless the code changed or NEW_BATCH=1
@@ -35,20 +35,6 @@ JOBS=1 experiments/01-bypass-model.sh
 JOBS=1 experiments/02-pattern-model.sh
 experiments/03-permutation.sh
 experiments/04-patterns.sh
-
-if [ ! -x experiments/analysis/.venv/bin/python ]; then
-    python3 -m venv experiments/analysis/.venv
-    experiments/analysis/.venv/bin/pip install --quiet -r experiments/analysis/requirements.txt
-fi
-
-step "Report"
-# The report's figures and tables come from the batches pinned in report_figures.py.
-experiments/analysis/.venv/bin/python experiments/analysis/report_figures.py
-if command -v latexmk > /dev/null; then
-    (cd report && latexmk -interaction=nonstopmode)
-else
-    echo "latexmk not found; skipping the report PDF"
-fi
 
 step "Done"
 echo "Results are in ${BATCH_DIR#"$ROOT/"}/."
