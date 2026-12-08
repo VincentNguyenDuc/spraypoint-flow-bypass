@@ -1,6 +1,6 @@
 """Loads experiment results from one batch,
-experiments/results/<machine>/<batch>/<experiment>/<run>/, for the exploration notebooks
-in explore/."""
+experiments/results/<machine>/<batch>/<experiment>/<run>/, for the notebooks next to it,
+one per experiment."""
 
 import os
 import re

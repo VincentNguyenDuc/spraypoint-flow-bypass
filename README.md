@@ -32,7 +32,7 @@ flowchart TD
 - **TCP bypass (`src/tcp-bypass/`):** the same experiment, except that small flows can skip the spray step. It adds only that routing decision, through the two extension points the TCP experiment offers: `TcpExperiment::CreateRouting` picks each router's routing, and `SpraypointRouting::SelectNextHop` picks a packet's next hop. A new routing variant can follow the same pattern as a separate program.
 - **Tests (`test/`):** one folder per test. The verifier compares the core with the paper, without ns-3; `bypass-model` checks the bypass's models on the same tables, and its output is experiment data (`01-bypass-model`). `load-aware-bypass` is a standalone flow-level comparison, not run by `ctest` or by any experiment: it prints the worst-case ECMP oversubscription with the bypass, and with a load-aware variant in which large flows' spray step avoids the links that small flows use.
 - **Experiments (`experiments/`):** one script per experiment; see below.
-- **Analysis (`experiments/analysis/`):** `common.py` loads a batch's results: runs, flows, links, and the flow-level model checks.
+- **Analysis (`experiments/analysis/`):** one notebook per experiment (`01-bypass-model.ipynb`, ...), and `common.py`, which loads a batch's results for them: runs, flows, links, and the flow-level model checks. Notebook 01 also draws the report's figures into `report/figures/`.
 - **Report (`report/`):** the LaTeX report.
 - `REPRODUCE.sh` runs every step, from building to the experiments; `REMOTE.sh` runs it on a server over SSH; `cmake/Ns3.cmake` fetches and builds ns-3.
 
