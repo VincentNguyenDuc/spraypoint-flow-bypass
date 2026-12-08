@@ -22,19 +22,18 @@ models drift by a few points but keep the same shape.
 
 \paragraph{Where pairs sit.}
 $n$ and $d$ alone fix how far apart routers are.
-On both networks $d^2/n$ is 3 to 4, so nearly every router is within
-two hops of every other: four in five of our pairs and nine in ten of
-the paper's are exactly two apart, and the path-length model gets
-these shares within two points.
-Figure~\ref{fig:models-k} shows the bypass's trade for those pairs.
-Spraypoint spreads every pair over about $d$ edge-disjoint paths (the
-paper's Model~7.1); the bypass keeps a 2-hop pair on its $k$ shortest
-ones, most often three on ours and four at the paper's scale.
-The left end matters most: about one 2-hop pair in eight on ours, one
-in sixteen at the paper's scale, has a single one.
-With the neighbors, which always have $k = 1$, about a quarter of our
-pairs and an eighth of the paper's send all their small flows over
-one link.
+On both networks $d^2/n$ is a few, so nearly every router is within
+two hops of every other and most pairs are exactly two apart, as the
+path-length model predicts.
+Figure~\ref{fig:models-k} shows what the bypass trades for those
+pairs: Spraypoint spreads every pair over about $d$ edge-disjoint paths
+(the paper's Model~7.1), the bypass over its $k$ shortest ones, only a
+handful.
+The model follows the checker's distribution on both networks, more
+tightly at the paper's scale.
+The left end matters most, since a pair with $k = 1$ sends all its
+small flows over one link; few 2-hop pairs sit there, but every
+neighboring pair does.
 
 \begin{figure}[t]
   \centering
@@ -62,8 +61,6 @@ near 3, single-path pairs likely share links more often than the model
 assumes.
 Before the knee the checker sags by a few percent on our network,
 about as much as its LP's tolerance (about 3\%).
-The knee is also an average: at the paper's scale an unlucky
-permutation already loses a sixth of its throughput at $S = 3\%$.
 
 \paragraph{Takeaway.}
 Whether the bypass is free comes down to whether each pair's small
