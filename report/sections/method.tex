@@ -76,7 +76,9 @@ connection timeout, counted from each sender's TCP state), and the
 \textbf{clean p99} (the p99 of flows that did not, which is queueing
 alone).
 For large flows: each flow's \textbf{goodput}, its bytes over its
-completion time, as the mean and the slowest 1\%.
+completion time, as the mean and the slowest 10\%; not the slowest
+1\%, since a large flow that waits for a timeout lands at about the
+same goodput, so the slowest 1\% only says whether more than 1\% did.
 Under a permutation, the \textbf{throughput kept} per router pair, its
 large-flow goodput with the bypass over the same pair's without it,
 and its minimum over pairs, the \textbf{worst pair}.
