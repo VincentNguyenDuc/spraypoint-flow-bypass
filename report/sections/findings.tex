@@ -83,4 +83,33 @@ grows, so its knee comes at a third of the $S$.
 \subsection{H3: cost on a switch}
 \label{sec:h3}
 
-\tbd{TODO}
+We reason about this rather than measure it.
+
+\paragraph{Lookup.}
+A DSCP match selects the bypass table within the same pipeline pass,
+as policy-based routing does: at most one more fixed stage,
+nanoseconds against a queue's microseconds, and a bypassed packet
+crosses fewer switches anyway.
+
+\paragraph{Table memory.}
+This is the real cost.
+Per destination the bypass adds an ECMP group over its shortest-path
+next hops: none for a neighbor, which has one next hop, about $d^2/n$
+members for a 2-hop destination and nearly $d$ for the rare 3-hop one.
+Next to Spraypoint's pointing groups of $h = 2$, a switch holds nearly
+twice the groups and about three times the members; whether that fits
+depends on the chip's ECMP memory, which we did not check.
+The tables come from the same topology as Spraypoint's, and a link
+failure changes only the entries that used it.
+
+\paragraph{Marking.}
+The host must mark a flow as small before sending it; our simulations
+use an oracle.
+The application layer can: an RPC library serializes a message before
+sending it, so it knows the message's full size, however the transport
+later splits it.
+But a mark applies to a whole connection, and RPC libraries multiplex
+calls of every size over one, so small and large calls would need
+separate connections.
+Streaming calls have no size up front, and the size that matters is
+each direction's: a small request can return a large response.
