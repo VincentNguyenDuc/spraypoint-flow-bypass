@@ -7,7 +7,71 @@
 \subsection{The models against the checker}
 \label{sec:models-vs-sim}
 
-\tbd{TODO}
+Figures~\ref{fig:models-k} and~\ref{fig:models-kept} set each model
+beside the checker on both networks.
+At the paper's scale the two nearly coincide; on our network the
+models drift by a few points but keep the same shape.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/models-k.pdf}
+  \caption{Edge-disjoint shortest paths $k$ per 2-hop pair: the model
+  (dotted) against the checker (solid), mean over 3 topologies.}
+  \label{fig:models-k}
+\end{figure}
+
+\paragraph{Where pairs sit.}
+$n$ and $d$ alone fix how far apart routers are.
+On both networks $d^2/n$ is 3 to 4, so nearly every router is within
+two hops of every other: four in five of our pairs and nine in ten of
+the paper's are exactly two apart, and the path-length model gets
+these shares within two points.
+Figure~\ref{fig:models-k} shows the bypass's trade for those pairs.
+Spraypoint spreads every pair over about $d$ edge-disjoint paths (the
+paper's Model~7.1); the bypass keeps a 2-hop pair on its $k$ shortest
+ones, most often three on ours and four at the paper's scale.
+The left end matters most: about one 2-hop pair in eight on ours, one
+in sixteen at the paper's scale, has a single one.
+With the neighbors, which always have $k = 1$, about a quarter of our
+pairs and an eighth of the paper's send all their small flows over
+one link.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/models-kept.pdf}
+  \caption{Throughput kept with the bypass under a permutation: the
+    model (dotted) against the checker (solid), mean over 3 topologies
+    and 10 permutations each.
+    Throughput kept is the oversubscription without the bypass over
+  that with it, both from the paper's LP.}
+  \label{fig:models-kept}
+\end{figure}
+
+\paragraph{Throughput kept.}
+Those single-path pairs set the cost: every permutation we drew holds
+at least one.
+While a pair's small bytes fit on its one link, the LP routes the
+rest of the traffic around them and the bypass is free; past that the
+link caps the pair and the throughput kept falls as $1/S$.
+Figure~\ref{fig:models-kept} shows this knee on both networks, and the
+model places it where the checker does: about 15\% on ours and 5\% at
+the paper's scale.
+Past the knee the model is a little optimistic: within a few points at
+the paper's scale, and up to twice that on ours, where, with $d^2/n$
+near 3, single-path pairs likely share links more often than the model
+assumes.
+Before the knee the checker sags by a few percent on our network,
+about as much as its LP's tolerance (about 3\%).
+The knee is also an average: at the paper's scale an unlucky
+permutation already loses a sixth of its throughput at $S = 3\%$.
+
+\paragraph{Takeaway.}
+Whether the bypass is free comes down to whether each pair's small
+bytes fit in its $k$ shortest paths, and the models predict that from
+$n$, $d$ and $S$ alone.
+The paper's scale is the harsher of the two: each pair carries about
+three times the links' worth it does on our network, while $k$ barely
+grows, so its knee comes at a third of the $S$.
 
 \subsection{H1: small flows' latency}
 \label{sec:h1}
