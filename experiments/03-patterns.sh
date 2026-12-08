@@ -3,16 +3,16 @@
 # f of the routers: clique (a random f-fraction send all to all), hubs (an f-fraction
 # send to and receive from every router), and matchings (an f-fraction each send to one
 # partner).  f takes the two ends: at f = 1, clique and hubs are uniform traffic and
-# matchings is 03-permutation's router permutation; at f = 0.2 the traffic is
+# matchings is 02-permutation's router permutation; at f = 0.2 the traffic is
 # concentrated on a fifth of the routers (0.1 would leave matchings only 6 router pairs
 # on 128 routers).  Each setting runs with no bypass and with the shortest-path bypass,
 # on the same flows.
 #
 # The load is that of the busiest routers' hosts: the active ones, or the hubs.  0.3, 0.6
 # and 0.9 are below, around and past where the concentrated patterns saturate the fabric
-# (matchings at about 0.4; see 02-pattern-model for each pattern's oversubscription).
+# (matchings at about 0.4).
 #
-# S takes the same three values as in 03-permutation, set by the small-flow size with 10%
+# S takes the same three values as in 02-permutation, set by the small-flow size with 10%
 # of flows at 1 MB: 1 KB gives 0.9%, 10 KB (the default) 8.3%, and 47,619 B 30%.
 #
 # 324 runs.

@@ -5,7 +5,7 @@
 # runs with no bypass and with the shortest-path bypass, on the same flows.
 #
 # S, the small flows' share of bytes, is 0.9 b / (0.9 b + 100 KB) for small flows of b
-# bytes and 10% of flows at 1 MB.  The three values, the same as in 04-patterns, span the
+# bytes and 10% of flows at 1 MB.  The three values, the same as in 03-patterns, span the
 # model's knee (about 10-15% on this network): 1 KB gives 0.9%, well below it; 10 KB, the
 # default, gives 8.3%, near it; and 47,619 B gives 30%, well past it.
 #

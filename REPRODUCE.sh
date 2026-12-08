@@ -27,14 +27,13 @@ cmake --build build --parallel
 step "Tests"
 ctest --test-dir build --output-on-failure
 
-# Add new experiments here.  The flow-level checks come first: each run already uses every
-# core, and together they take about an hour, mostly 01's paper-scale runs.  The ns-3 runs need about 4 GB each; set JOBS to match the
+# Add new experiments here.  The flow-level check comes first: each run already uses every
+# core, and it takes a few hours, mostly its paper-scale runs.  The ns-3 runs need about 4 GB each; set JOBS to match the
 # machine's memory.
 step "Experiments"
 JOBS=1 experiments/01-bypass-model.sh
-JOBS=1 experiments/02-pattern-model.sh
-experiments/03-permutation.sh
-experiments/04-patterns.sh
+experiments/02-permutation.sh
+experiments/03-patterns.sh
 
 step "Done"
 echo "Results are in ${BATCH_DIR#"$ROOT/"}/."

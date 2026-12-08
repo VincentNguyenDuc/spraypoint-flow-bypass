@@ -20,15 +20,15 @@ BASELINE_EXPERIMENT = f"{SWEEP}-baseline"
 BYPASS_EXPERIMENT = f"{SWEEP}-bypass"
 
 # What varies between a sweep's runs besides the seed and the bypass mode.  Most sweeps
-# vary the offered load.  03-permutation varies the small flows' share of bytes and the
-# load, and 04-patterns the traffic pattern and its active fraction as well.  The rest are
-# the earlier experiments, kept for the archived results.  06-permutation varies both the small flows' share of bytes and
+# vary the offered load.  02-permutation varies the small flows' share of bytes and the
+# load, and 03-patterns the traffic pattern and its active fraction as well.  The rest are
+# the earlier experiments, kept for the archived results (whose numbers overlap these).  06-permutation varies both the small flows' share of bytes and
 # the load under permutation traffic, as do 09-small-size and 12-small-size-extended under
 # uniform traffic, with larger small flows.  10-websearch and
 # 11-hadoop vary the small-flow cutoff on a published flow-size distribution, and the load.
 _SWEEP_SETTINGS = {
-    "03-permutation": ["share", "load"],
-    "04-patterns": ["pattern", "active", "share", "load"],
+    "02-permutation": ["share", "load"],
+    "03-patterns": ["pattern", "active", "share", "load"],
     "06-permutation": ["share", "load"],
     "09-small-size": ["share", "load"],
     "12-small-size-extended": ["share", "load"],
@@ -216,7 +216,7 @@ def load_model_checks(experiment=None):
     """The finished runs of MODEL_EXPERIMENT in this batch, as two tables tagged with each
     run's nodes, degree and seed: oversubscription per permutation, bypass mode and share,
     and each pair's busiest links under ECMP.  Matching 0 of a seed is the permutation that
-    06-permutation simulates with that seed and network size."""
+    02-permutation simulates with that seed and network size."""
     oversubscription, pairs = [], []
     for path in sorted((RESULTS / (experiment or MODEL_EXPERIMENT)).glob("*")):
         if path.suffix in (".partial", ".failed") or not (path / "summary.txt").is_file():

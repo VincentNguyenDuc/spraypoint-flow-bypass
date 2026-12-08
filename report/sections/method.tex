@@ -11,17 +11,15 @@
     \midrule
     01 & Do the models predict the cost? & H2 & Permutation
     & 1 & --- & 0--30\% \\
-    02 & What should each traffic pattern cost? & H2 & Clique, hubs, matchings
-    & 0.05--1 & --- & 0--100\% \\
-    03 & Who pays in the worst case, and when? & H1, H2 & Permutation
+    02 & Who pays in the worst case, and when? & H1, H2 & Permutation
     & 1 & 0.2, 0.3, 0.4 & 0.9, 8.3, 30\% \\
-    04 & When does the bypass help, and when does it cost? & H1, H2 & Clique, hubs, matchings
+    03 & When does the bypass help, and when does it cost? & H1, H2 & Clique, hubs, matchings
     & 0.2, 1 & 0.3, 0.6, 0.9 & 0.9, 8.3, 30\% \\
     \bottomrule
   \end{tabular}
   \caption{The experiments, by the question each answers.
-    01 and 02 run at flow level, on our network and at the paper's
-    scale; 03 and 04 are packet-level simulations of our network, each
+    01 runs at flow level, on our network and at the paper's
+    scale; 02 and 03 are packet-level simulations of our network, each
     setting with and without the bypass on the same flows, on 3
     topology seeds.
     $f$ is the share of routers that send; $S$ is the small flows'

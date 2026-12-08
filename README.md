@@ -30,7 +30,7 @@ flowchart TD
 - **Spraypoint core (`src/spraypoint/`):** builds the random router graph and the spray and pointing tables. It answers one question, "which neighbor is next?", and knows nothing about packets or ns-3.
 - **TCP experiment (`src/tcp/`):** connects the core to ns-3. It builds the network, runs TCP flows over it, and records the results: `traffic-pattern` picks each flow's endpoints.
 - **TCP bypass (`src/tcp-bypass/`):** the same experiment, except that small flows can skip the spray step. It adds only that routing decision, through the two extension points the TCP experiment offers: `TcpExperiment::CreateRouting` picks each router's routing, and `SpraypointRouting::SelectNextHop` picks a packet's next hop. A new routing variant can follow the same pattern as a separate program.
-- **Tests (`test/`):** one folder per test. The verifier compares the core with the paper, without ns-3; `bypass-model` checks the bypass's models on the same tables, and its output is experiment data (`01-bypass-model`, `02-pattern-model`). `load-aware-bypass` is a standalone flow-level comparison, not run by `ctest` or by any experiment: it prints the worst-case ECMP oversubscription with the bypass, and with a load-aware variant in which large flows' spray step avoids the links that small flows use.
+- **Tests (`test/`):** one folder per test. The verifier compares the core with the paper, without ns-3; `bypass-model` checks the bypass's models on the same tables, and its output is experiment data (`01-bypass-model`). `load-aware-bypass` is a standalone flow-level comparison, not run by `ctest` or by any experiment: it prints the worst-case ECMP oversubscription with the bypass, and with a load-aware variant in which large flows' spray step avoids the links that small flows use.
 - **Experiments (`experiments/`):** one script per experiment; see below.
 - **Analysis (`experiments/analysis/`):** `common.py` loads a batch's results: runs, flows, links, and the flow-level model checks.
 - **Report (`report/`):** the LaTeX report.
@@ -47,16 +47,15 @@ An experiment is a script that says which runs to do. Data moves one way, from s
 
 ## Experiments
 
-Keep this table in step with the scripts in `experiments/`, which are the source of truth. The flow-level experiments (01, 02) come first: they are quick to read and say what to expect from the ns-3 ones (03, 04).
+Keep this table in step with the scripts in `experiments/`, which are the source of truth. The flow-level experiment (01) comes first: it is quick to read and says what to expect from the ns-3 ones (02, 03).
 
 Unless a note says otherwise, a run has 128 routers of degree 20 with 6 hosts each (inside the paper's modeled regime, d ≥ 2(ln n + 5), §7), 4 waypoints and 2 pointing next hops; 100 Gbps links with 500 ns delay; router queues of 100 packets and host queues of 1,000; flows arriving for 4 ms with a 1 ms release delay, 90% of them small and 10% 1 MB; and a 1 ms minimum TCP retransmission timeout.
 
 | Experiment | What it tests | Traffic | What varies | Seeds | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `01-bypass-model` | the models of Section 4.2, at flow level without packets | permutation | small-byte share S 0–30%, at 128 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 20 and 64; about an hour, mostly the paper-scale runs |
-| `02-pattern-model` | the bypass under the paper's traffic patterns (§9.3), at flow level | clique, hubs, matchings | active fraction f 5–100%; S 0–100%; at 128 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model`, ECMP only, 100 matrices per pattern and f |
-| `03-permutation` | H2 in the worst case, and the models against ns-3 | router permutation | S 0.9, 8.3 or 30% (1, 10 or 47.6 KB small flows); load 0.2–0.4 | 561–563 | every router sends to one partner, matching 0 of `01-bypass-model`; 54 runs |
-| `04-patterns` | H1 and H2 from uniform to concentrated traffic | clique, hubs, matchings | active fraction f 20 or 100%; S 0.9, 8.3 or 30%; load 0.3, 0.6, 0.9 | 561–563 | S as in `03-permutation`; load is the busiest routers' hosts'; at f = 100% clique and hubs are uniform traffic and matchings a permutation; 324 runs |
+| `01-bypass-model` | the models of Section 4.2, at flow level without packets | permutation | small-byte share S 0–30% in 1% steps, at 128 and 1,000 routers | 561–563 | not a simulation: runs `bypass-model` on the routing tables, at degree 20 and 64; a few hours, mostly the paper-scale runs |
+| `02-permutation` | H2 in the worst case, and the models against ns-3 | router permutation | S 0.9, 8.3 or 30% (1, 10 or 47.6 KB small flows); load 0.2–0.4 | 561–563 | every router sends to one partner, matching 0 of `01-bypass-model`; 54 runs |
+| `03-patterns` | H1 and H2 from uniform to concentrated traffic | clique, hubs, matchings | active fraction f 20 or 100%; S 0.9, 8.3 or 30%; load 0.3, 0.6, 0.9 | 561–563 | S as in `02-permutation`; load is the busiest routers' hosts'; at f = 100% clique and hubs are uniform traffic and matchings a permutation; 324 runs |
 
 Results are not committed. The earlier results, `experiments/results/final/`, ran on the earlier network (256 routers of degree 16, 4 hosts each, below the paper's regime) with the earlier numbering (03–13), and the report no longer uses them; their scripts are in the history at commit `55e8c88` (`git show 55e8c88:experiments/`), and its `SOURCES.md` says which batches they came from.
 
@@ -70,9 +69,8 @@ cmake --build build --parallel                 # compile, into build/bin/
 ctest --test-dir build -L quick                # fast tests, in seconds
 ctest --test-dir build                         # all tests, including the full verifier
 JOBS=1 experiments/01-bypass-model.sh           # flow-level model check; each run uses every core
-JOBS=1 experiments/02-pattern-model.sh          # the paper's traffic patterns, flow level
-JOBS=5 experiments/03-permutation.sh            # permutation around saturation; JOBS runs at once
-JOBS=5 experiments/04-patterns.sh               # the same patterns in ns-3
+JOBS=5 experiments/02-permutation.sh            # permutation around saturation; JOBS runs at once
+JOBS=5 experiments/03-patterns.sh               # the paper's traffic patterns in ns-3
 cmake --build build --target format            # format the C++ code before committing
 ```
 
