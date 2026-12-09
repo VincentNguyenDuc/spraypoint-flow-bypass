@@ -1,144 +1,62 @@
-"""Loads experiment results from one batch,
-experiments/results/<machine>/<batch>/<experiment>/<run>/, for the notebooks next to it,
-one per experiment."""
+"""Loads one batch's results, experiments/results/<machine>/<batch>/<experiment>/<run>/,
+for the notebooks next to it, one per experiment.  Every table is a polars DataFrame."""
 
-import os
-import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
+import polars as pl
+import polars.selectors as cs
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS_ROOT = ROOT / "experiments" / "results"
 
-# The sweep the loaders read, 03-load-sweep unless SWEEP says otherwise; the notebooks call
-# select for each sweep they read.
-SWEEP = os.environ.get("SWEEP", "03-load-sweep")
-BASELINE_EXPERIMENT = f"{SWEEP}-baseline"
-BYPASS_EXPERIMENT = f"{SWEEP}-bypass"
-
-# What varies between a sweep's runs besides the seed and the bypass mode.  Most sweeps
-# vary the offered load.  02-permutation varies the small flows' share of bytes and the
-# load, and 03-patterns the traffic pattern and its active fraction as well.  The rest are
-# the earlier experiments, kept for the archived results (whose numbers overlap these).  06-permutation varies both the small flows' share of bytes and
-# the load under permutation traffic, as do 09-small-size and 12-small-size-extended under
-# uniform traffic, with larger small flows.  10-websearch and
-# 11-hadoop vary the small-flow cutoff on a published flow-size distribution, and the load.
-_SWEEP_SETTINGS = {
-    "02-permutation": ["share", "load"],
-    "03-patterns": ["pattern", "active", "share", "load"],
-    "06-permutation": ["share", "load"],
-    "09-small-size": ["share", "load"],
-    "12-small-size-extended": ["share", "load"],
-    "10-websearch": ["cutoff", "load"],
-    "11-hadoop": ["cutoff", "load"],
-}
-SETTINGS = _SWEEP_SETTINGS.get(SWEEP, ["load"])
-SETTING = SETTINGS[-1]
-SETTING_LABELS = {"load": "Offered load", "share": "Small flows' share of bytes",
-                  "cutoff": "Small-flow cutoff", "pattern": "Traffic pattern",
-                  "active": "Active fraction of routers"}
-SETTING_LABEL = SETTING_LABELS[SETTING]
-
-
-def _find_batch():
-    """The batch to read: RESULTS_DIR if set, otherwise the newest batch with this sweep,
-    from the machine in RESULTS_MACHINE ("local" or "remote") if set, and the batch in
-    RESULTS_BATCH if set.  Batch names start with the date, so the newest sorts last."""
-    if "RESULTS_DIR" in os.environ:
-        return Path(os.environ["RESULTS_DIR"])
-    machine = os.environ.get("RESULTS_MACHINE", "*")
-    batch = os.environ.get("RESULTS_BATCH", "*")
-    found = [path for path in RESULTS_ROOT.glob(f"{machine}/{batch}") if (path / BASELINE_EXPERIMENT).is_dir()]
-    if not found:
-        return RESULTS_ROOT / "no-batch-found"
-    return max(found, key=lambda path: (path.name, path.parent.name))
-
-
-RESULTS = _find_batch()
-MACHINE, BATCH = RESULTS.parent.name, RESULTS.name
-
-
-def select(sweep, results_dir):
-    """Points every loader and table at one sweep in one batch, as if the module had been
-    imported with SWEEP=sweep and RESULTS_DIR=results_dir.  For notebooks that read several
-    sweeps."""
-    global SWEEP, BASELINE_EXPERIMENT, BYPASS_EXPERIMENT, SETTINGS, SETTING, SETTING_LABEL
-    global RESULTS, MACHINE, BATCH
-    SWEEP = sweep
-    BASELINE_EXPERIMENT, BYPASS_EXPERIMENT = f"{sweep}-baseline", f"{sweep}-bypass"
-    SETTINGS = _SWEEP_SETTINGS.get(sweep, ["load"])
-    SETTING = SETTINGS[-1]
-    SETTING_LABEL = SETTING_LABELS[SETTING]
-    RESULTS = Path(results_dir)
-    MACHINE, BATCH = RESULTS.parent.name, RESULTS.name
-
-# Flows starting this close to either end of the run are left out by default: the
-# network starts empty and drains at the end, so they see less load.
+# Flows starting this close to either end of a run are left out: the network starts
+# empty and drains at the end, so they see less load.
 TRIM_FRACTION = 0.1
 
-# The bypass modes analyzed.  The simulator also supports --bypass=adjacent, which the
-# report sets aside (Section 3); load_runs skips such runs.
+# The bypass modes analyzed.  The simulator also has --bypass=adjacent, which the report
+# sets aside; load_runs skips such runs.
 MODES = ["none", "shortest"]
-MODE_NAMES = {"none": "No bypass", "shortest": "Shortest-path bypass"}
 SMALL_CLASSES = ["small_adjacent", "small_other"]
+# The timeouts a flow can wait for, as load_flows labels them; "none" if it waited for none.
+TIMEOUTS = ["data", "handshake", "unfinished"]
+# A run's settings, the columns that load_flows and load_drops tag each row with.
+SETTINGS = ["pattern", "active", "share", "load", "seed", "bypass"]
 
-# The handshake timeout is this many minimum RTOs: see ConnTimeout in
-# src/tcp/tcp-experiment.cc.
-CONN_TIMEOUT_RTOS = 10
+
+def _finished(directory):
+    """The finished runs in an experiment's directory: common.sh gives a run its final name
+    only once it finishes."""
+    for path in sorted(directory.glob("*")):
+        if path.suffix not in (".partial", ".failed") and (path / "summary.txt").is_file():
+            yield path
+
+
+def _options(path):
+    """A run's command-line options, from its args.txt."""
+    return dict(line.lstrip("-").split("=", 1) for line in (path / "args.txt").read_text().split())
 
 
 @dataclass
 class Run:
+    """One finished packet-level (ns-3) run."""
+
     name: str
     path: Path
     options: dict
-    meta: dict
-    summary: dict = field(repr=False)
 
     @property
     def load(self):
         return float(self.options["load"])
 
     @property
-    def hosts(self):
-        # The simulator's default, for runs that don't set it.
-        return int(self.options.get("hostsPerRouter", 1))
-
-    @property
     def share(self):
-        """S, the small flows' share of the bytes offered, for the two-size workload.  It
-        is the share the bypass moves, the S of the report's models.  NaN for a flow-size
-        CDF."""
-        if "flowSizeCdf" in self.options:
-            return float("nan")
-        # The simulator's defaults, for runs that don't set them.
+        """S, the small flows' share of the bytes offered, from the small and large flow
+        sizes and the small flows' share of flows (the simulator's defaults if not set)."""
         small = float(self.options.get("smallBytes", 10_000))
         large = float(self.options.get("largeBytes", 1_000_000))
         fraction = float(self.options.get("smallFraction", 0.9))
         return round(fraction * small / (fraction * small + (1 - fraction) * large), 4)
-
-    @property
-    def cutoff(self):
-        """The largest flow size counted as small, in bytes: smallThreshold, which
-        defaults to the small flow size."""
-        return int(self.options.get("smallThreshold", self.options.get("smallBytes", 10_000)))
-
-    @property
-    def scenario(self):
-        """A label for the run's condition other than load and seed: the start of its name
-        (such as fraction-0.95 in fraction-0.95_load-0.3_seed-561), or "default" when the
-        name has no other condition."""
-        name = self.name.removeprefix(f"{self.bypass}_")
-        return name.split("_load-")[0] if "_load-" in name else "default"
-
-    @property
-    def setting(self):
-        """This run's values of SETTINGS: one value, or a tuple when there are several."""
-        values = tuple(getattr(self, s) for s in SETTINGS)
-        return values[0] if len(values) == 1 else values
 
     @property
     def pattern(self):
@@ -157,264 +75,134 @@ class Run:
     def bypass(self):
         return self.options.get("bypass", "none")
 
-
-def _parse_summary(text):
-    summary = {}
-    summary["min_rto_us"] = float(re.search(r"min-rto-us=(\S+)", text)[1])
-    match = re.search(r"completed=(\d+)/(\d+) .*sim_end_us=(\S+)", text)
-    summary["completed"], summary["flows"] = int(match[1]), int(match[2])
-    summary["sim_end_us"] = float(match[3])
-    summary["link_gbps"] = float(re.search(r"link-gbps=(\S+)", text)[1])
-    summary["fabric_queue"] = int(re.search(r"fabric-queue=(\d+)", text)[1])
-    summary["drops"] = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", re.search(r"^drops (.*)$", text, re.M)[1])}
-    summary["path_lengths"] = {
-        name: {int(h): float(f) for h, f in re.findall(r"L(\d+)=(\S+)", line)}
-        for name, line in re.findall(r"^path_length_fraction_(\w+) (.*)$", text, re.M)
-    }
-    summary["fct_us"] = {
-        name: {k: float(v) for k, v in re.findall(r"(p50|p99|p999|max)=(\S+)", line)}
-        for name, line in re.findall(r"^fct_us class=(\w+) (.*)$", text, re.M)
-    }
-    return summary
+    def tags(self):
+        """The run's settings, as columns to add to each of its rows."""
+        return {name: getattr(self, name) for name in SETTINGS}
 
 
-def _peak_memory_mb(path):
-    if not path.exists():
-        return np.nan
-    text = path.read_text()
-    macos = re.search(r"(\d+)\s+maximum resident set size", text)
-    if macos:
-        return int(macos[1]) / 1e6
-    linux = re.search(r"Maximum resident set size \(kbytes\): (\d+)", text)
-    return int(linux[1]) / 1e3 if linux else np.nan
-
-
-def load_runs(experiment):
-    """Finished runs of one experiment, sorted by setting, seed, and bypass mode."""
-    runs = []
-    for path in sorted((RESULTS / experiment).glob("*")):
-        # A run is only finished once common.sh renames it to its final name.
-        if path.suffix in (".partial", ".failed") or not (path / "summary.txt").is_file():
-            continue
-        options = dict(
-            line.lstrip("-").split("=", 1) for line in (path / "args.txt").read_text().split()
-        )
-        if options.get("bypass", "none") not in MODES:
-            continue
-        meta = dict(line.split(": ", 1) for line in (path / "meta.txt").read_text().splitlines())
-        meta["peak_memory_mb"] = _peak_memory_mb(path / "resources.log")
-        runs.append(Run(path.name, path, options, meta, _parse_summary((path / "summary.txt").read_text())))
-    return sorted(runs, key=lambda r: (r.setting, r.seed, MODES.index(r.bypass)))
-
-
-# The flow-level check of the bypass models (test/bypass-model), in the same batch; it was
-# 05-bypass-model in the archived results.
-MODEL_EXPERIMENT = "01-bypass-model"
-
-
-def load_model_checks(experiment=None):
-    """The finished runs of MODEL_EXPERIMENT in this batch, as two tables tagged with each
-    run's nodes, degree and seed: oversubscription per permutation, bypass mode and share,
-    and each pair's busiest links under ECMP.  Matching 0 of a seed is the permutation that
-    02-permutation simulates with that seed and network size."""
-    oversubscription, pairs = [], []
-    for path in sorted((RESULTS / (experiment or MODEL_EXPERIMENT)).glob("*")):
-        if path.suffix in (".partial", ".failed") or not (path / "summary.txt").is_file():
-            continue
-        options = dict(line.lstrip("-").split("=", 1) for line in (path / "args.txt").read_text().split())
-        tags = {"nodes": int(options["nodes"]), "degree": int(options["degree"]), "seed": int(options["seed"])}
-        oversubscription.append(pd.read_csv(path / "oversubscription.csv").assign(**tags))
-        pairs.append(pd.read_csv(path / "pairs.csv").assign(**tags))
-    if not oversubscription:
-        return pd.DataFrame(), pd.DataFrame()
-    return pd.concat(oversubscription, ignore_index=True), pd.concat(pairs, ignore_index=True)
+def load_runs(batch, experiment):
+    """The finished runs of one ns-3 experiment in a batch directory, sorted by setting,
+    seed and bypass mode."""
+    runs = [Run(path.name, path, _options(path)) for path in _finished(batch / experiment)]
+    runs = [run for run in runs if run.bypass in MODES]
+    return sorted(runs, key=lambda r: (r.pattern, r.active, r.share, r.load, r.seed, MODES.index(r.bypass)))
 
 
 def load_flows(runs, trim=TRIM_FRACTION):
-    """One row per flow, with fct_us.  An unfinished flow has an infinite FCT, so it
-    counts as the worst flow in a percentile instead of disappearing."""
+    """One row per flow, tagged with its run's settings, with:
+    - fct_us, infinite for a flow that never finished, so it counts as the slowest;
+    - class: small_adjacent (a small flow between neighboring routers), small_other or large;
+    - goodput_gbps, its bytes over its FCT;
+    - timeout, the timeout it waited for (TIMEOUTS), from the simulator's TCP counts."""
     frames = []
     for run in runs:
-        flows = pd.read_csv(run.path / "flows.csv")
-        span_ns = flows["start_ns"].max()
-        flows = flows[flows["start_ns"].between(trim * span_ns, (1 - trim) * span_ns)].copy()
-        flows["fct_us"] = (flows["finish_ns"] - flows["start_ns"]) / 1e3
-        flows["fct_us"] = flows["fct_us"].fillna(np.inf)
-        flows["class"] = np.select(
-            [(flows["small"] == 1) & (flows["adjacent"] == 1), flows["small"] == 1],
-            ["small_adjacent", "small_other"],
-            "large",
+        flows = pl.read_csv(run.path / "flows.csv")
+        span = flows["start_ns"].max()
+        small = pl.col("small") == 1
+        frames.append(
+            flows.filter(pl.col("start_ns").is_between(trim * span, (1 - trim) * span))
+            .with_columns(fct_us=((pl.col("finish_ns") - pl.col("start_ns")) / 1e3).fill_null(float("inf")))
+            .with_columns(
+                pl.when(small & (pl.col("adjacent") == 1)).then(pl.lit("small_adjacent"))
+                .when(small).then(pl.lit("small_other"))
+                .otherwise(pl.lit("large")).alias("class"),
+                (pl.col("bytes") * 8 / (pl.col("fct_us") * 1e3)).alias("goodput_gbps"),
+                pl.when(pl.col("fct_us").is_infinite()).then(pl.lit("unfinished"))
+                .when(pl.col("syn_retransmissions") > 0).then(pl.lit("handshake"))
+                .when(pl.col("data_timeouts") > 0).then(pl.lit("data"))
+                .otherwise(pl.lit("none")).alias("timeout"),
+                **{name: pl.lit(value) for name, value in run.tags().items()},
+            )
         )
-        flows["goodput_gbps"] = flows["bytes"] * 8 / (flows["fct_us"] * 1e3)
-        flows["timeout"] = _timeouts(flows, run.summary["min_rto_us"])
-        flows["load"], flows["hosts"], flows["share"] = run.load, run.hosts, run.share
-        flows["cutoff"] = run.cutoff
-        flows["pattern"], flows["active"] = run.pattern, run.active
-        flows["seed"], flows["bypass"] = run.seed, run.bypass
-        frames.append(flows)
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    return pl.concat(frames)
 
 
-def _timeouts(flows, min_rto_us):
-    """Which timeout, if any, a flow waited for: "handshake" for a lost SYN or SYN-ACK,
-    "data" for a retransmission timeout, "unfinished", or "none".
-
-    Runs since the simulator counts them (syn_retransmissions and data_timeouts in
-    flows.csv) use the counts, for every flow.  Older runs infer them for small flows from
-    completion time: a small flow that loses nothing finishes in well under the minimum
-    RTO, so one that took at least the connection timeout lost its handshake, and one that
-    took at least the minimum RTO and retransmitted data waited for a data timeout (see
-    timeout_caveat).  There, large flows get "unknown" unless they waited for the
-    connection timeout."""
-    fct = flows["fct_us"]
-    if "data_timeouts" in flows:
-        return np.select(
-            [~np.isfinite(fct), flows["syn_retransmissions"] > 0, flows["data_timeouts"] > 0],
-            ["unfinished", "handshake", "data"],
-            "none",
-        )
-    small = flows["small"] == 1
-    retransmitted = flows["data_retransmissions"] > 0
-    return np.select(
-        [~np.isfinite(fct), fct >= CONN_TIMEOUT_RTOS * min_rto_us, ~small, (fct >= min_rto_us) & retransmitted],
-        ["unfinished", "handshake", "unknown", "data"],
-        "none",
+def load_drops(runs):
+    """Queue drops per run and port kind (fabric, downlink, host_nic), tagged with the
+    run's settings."""
+    return pl.concat(
+        pl.read_csv(run.path / "links.csv")
+        .group_by("port_kind").agg(pl.col("queue_drops").sum())
+        .with_columns(**{name: pl.lit(value) for name, value in run.tags().items()})
+        for run in runs
     )
 
 
-def timeout_caveat(flows):
-    """A warning when these flows' small flows are larger than the 10 KB the timeout
-    inference was designed for, or None."""
-    if "data_timeouts" in flows:
-        return None
-    largest = flows.loc[flows["small"] == 1, "bytes"].max()
-    if largest > 10_000:
-        return (f"Timeouts are inferred from completion time: a data timeout needs at least 1 ms and a "
-                f"data retransmission, and a lost handshake at least 10 ms. These small flows are up to "
-                f"{largest / 1000:g} KB, so a few that were slow from queueing and had only a fast "
-                f"retransmit, or took 10 ms from queueing alone, may count as timeouts.")
-    return None
-
-
-def timeout_table(flows, by):
-    """For small flows: the percentage that waited for each kind of timeout, and FCT
-    percentiles in microseconds of those that did not, which is the queueing alone."""
-
-    def describe(group):
-        timeout = group["timeout"]
-        clean = group.loc[timeout == "none", "fct_us"].to_numpy()
-        return pd.Series(
-            {
-                "flows": len(group),
-                "data_timeout_pct": 100 * (timeout == "data").mean(),
-                "handshake_timeout_pct": 100 * (timeout == "handshake").mean(),
-                "any_timeout_pct": 100 * timeout.isin(["data", "handshake", "unfinished"]).mean(),
-                "clean_p50": percentile(clean, 0.50) if len(clean) else np.nan,
-                "clean_p99": percentile(clean, 0.99) if len(clean) else np.nan,
-                "clean_max": clean.max() if len(clean) else np.nan,
-            }
-        )
-
-    small = flows[flows["class"].isin(SMALL_CLASSES)]
-    table = small.groupby(by, sort=True).apply(describe, include_groups=False)
-    return table.astype({"flows": int})
-
-
-def mean_hops_table(runs):
-    """Mean fabric hops of delivered packets, including ACKs, by class, mode and setting."""
-    paths = path_table(runs)
-    paths["weighted"] = paths["hops"] * paths["fraction"]
-    per_run = paths.groupby(["class", "bypass", *SETTINGS, "seed"])["weighted"].sum()
-    return per_run.groupby(["class", "bypass", *SETTINGS]).mean().unstack(SETTINGS)
-
-
-def goodput_table(flows, by):
-    """Large-flow goodput in Gbps: each flow's bytes over its FCT.  The low percentiles
-    are the slowest flows, which a hotspot would hurt first."""
-    large = flows[flows["class"] == "large"]
-
-    def describe(group):
-        goodput = group["goodput_gbps"].to_numpy()
-        return pd.Series(
-            {
-                "flows": len(goodput),
-                "mean": goodput.mean(),
-                "p50": percentile(goodput, 0.50),
-                "p10": percentile(goodput, 0.10),
-                "p1": percentile(goodput, 0.01),
-            }
-        )
-
-    table = large.groupby(by, sort=True).apply(describe, include_groups=False)
-    return table.astype({"flows": int})
+def load_model_csv(batch, name, nodes=None, experiment="01-bypass-model"):
+    """One CSV of the flow-level checker (test/bypass-model) from every finished run in a
+    batch directory, or only those with this many nodes, tagged with its run's nodes,
+    degree and seed.  Matching 0 of a seed is the permutation that 02-permutation simulates
+    with that seed and network size."""
+    frames = []
+    for path in _finished(batch / experiment):
+        options = _options(path)
+        if nodes is not None and int(options["nodes"]) != nodes:
+            continue
+        # The types come from the whole file, since a column can start with whole numbers
+        # (share 0) and turn fractional later.  The checker writes nan where a model does
+        # not apply, such as 3-hop pairs' k.
+        table = pl.read_csv(path / name, infer_schema_length=None, null_values=["nan"])
+        frames.append(table.with_columns(
+            nodes=pl.lit(int(options["nodes"])), degree=pl.lit(int(options["degree"])),
+            seed=pl.lit(int(options["seed"]))))
+    return pl.concat(frames)
 
 
 def percentile(values, q):
-    """The simulator's definition: the smallest value with at least q of the data at or
-    below it."""
-    return np.percentile(values, q * 100, method="inverted_cdf")
+    """The simulator's definition, as an expression over values: the smallest value with at
+    least q of them at or below it."""
+    return values.sort().gather((values.len() * q).ceil().cast(pl.Int64) - 1).first()
 
 
-def fct_table(flows, by):
-    """Flow counts and FCT percentiles in microseconds, pooling everything in each group."""
-
-    def describe(group):
-        fct = group["fct_us"].to_numpy()
-        return pd.Series(
-            {
-                "flows": len(fct),
-                "unfinished": int(np.isinf(fct).sum()),
-                "p50": percentile(fct, 0.50),
-                "p99": percentile(fct, 0.99),
-                "p99.9": percentile(fct, 0.999),
-                "beyond_p99": int(len(fct) * 0.01),
-            }
+def small_flow_stats(flows, by):
+    """Per group of small flows: how many, the median FCT, the clean p99 (of flows that
+    waited for no timeout, which is queueing alone) and the percentage that waited for a
+    timeout."""
+    return (
+        flows.filter(pl.col("class").is_in(SMALL_CLASSES))
+        .group_by(by)
+        .agg(
+            flows=pl.len(),
+            median_us=pl.col("fct_us").median(),
+            clean_p99_us=percentile(pl.col("fct_us").filter(pl.col("timeout") == "none"), 0.99),
+            timeout_pct=100 * pl.col("timeout").is_in(TIMEOUTS).mean(),
         )
-
-    table = flows.groupby(by, sort=True).apply(describe, include_groups=False)
-    return table.astype({"flows": int, "unfinished": int, "beyond_p99": int})
-
-
-def load_links(runs):
-    """One row per directed fabric link, with its utilization while flows kept arriving,
-    which is when the network carries the offered load, and whether its queue ever filled."""
-    frames = []
-    for run in runs:
-        links = pd.read_csv(run.path / "links.csv")
-        # Newer files also include host-facing ports; older files contain fabric only.
-        if "port_kind" in links.columns:
-            links = links[links["port_kind"] == "fabric"].copy()
-        last_start_ns = pd.read_csv(run.path / "flows.csv", usecols=["start_ns"])["start_ns"].max()
-        capacity_bytes = run.summary["link_gbps"] * 1e9 / 8 * last_start_ns * 1e-9
-        links["utilization"] = links["sent_bytes_during_arrivals"] / capacity_bytes
-        links["filled"] = links["max_queue_packets"] >= run.summary["fabric_queue"]
-        links["load"], links["hosts"], links["share"] = run.load, run.hosts, run.share
-        links["cutoff"] = run.cutoff
-        links["seed"], links["bypass"] = run.seed, run.bypass
-        frames.append(links)
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-
-
-def link_table(links, by):
-    """How evenly traffic spreads across links."""
-    return links.groupby(by).agg(
-        mean_utilization=("utilization", "mean"),
-        p99_utilization=("utilization", lambda u: percentile(u.to_numpy(), 0.99)),
-        max_utilization=("utilization", "max"),
-        hotspot_ratio=("utilization", lambda u: u.max() / u.mean()),
-        share_of_links_filled=("filled", "mean"),
-        mean_queue_packets=("mean_queue_packets_during_arrivals", "mean"),
+        .sort(by)
     )
 
 
-def path_table(runs):
-    """Share of delivered packets at each fabric hop count."""
-    rows = [
-        {"bypass": run.bypass, "load": run.load, "hosts": run.hosts, "share": run.share, "cutoff": run.cutoff,
-         "pattern": run.pattern, "active": run.active, "seed": run.seed, "class": name, "hops": hops,
-         "fraction": fraction}
-        for run in runs
-        for name, lengths in run.summary["path_lengths"].items()
-        for hops, fraction in lengths.items()
-    ]
-    return pd.DataFrame(rows)
+def goodput_stats(flows, by):
+    """Per group of large flows: how many, and their goodput in Gbps, as the mean and the
+    50th, 10th and 1st percentiles.  The low percentiles are the slowest flows, which a
+    hotspot hurts first."""
+    goodput = pl.col("goodput_gbps")
+    return (
+        flows.filter(pl.col("class") == "large")
+        .group_by(by)
+        .agg(flows=pl.len(), mean=goodput.mean(), p50=percentile(goodput, 0.5),
+             p10=percentile(goodput, 0.1), p1=percentile(goodput, 0.01))
+        .sort(by)
+    )
+
+
+def side_by_side(table, index, on, values):
+    """The table widened so that each value of on, in order of first appearance, gets its
+    own group of the values columns, named "<on value>: <column>"."""
+    groups = table[on].unique(maintain_order=True).to_list()
+    wide = table.pivot(on=on, index=index, values=values)
+    names = {(f"{value}_{group}" if len(values) > 1 else str(group)): f"{group}: {value}"
+             for group in groups for value in values}
+    return wide.select(*index, *names).rename(names)
+
+
+def rounded(table, digits):
+    """The table with its measured float columns rounded, for display; a run's settings
+    (Run.tags), such as S = 0.0089, are left as they are."""
+    return table.with_columns((cs.float() - cs.by_name(*SETTINGS, require_all=False)).round(digits))
+
+
+def pair_modes(table, by):
+    """The rows without the bypass beside the same group's with it: one row per group, the
+    bypass's columns suffixed _bypass."""
+    modes = {mode: table.filter(pl.col("bypass") == mode).drop("bypass") for mode in MODES}
+    return modes["none"].join(modes["shortest"], on=by, suffix="_bypass").sort(by)
