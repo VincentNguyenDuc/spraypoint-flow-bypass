@@ -113,6 +113,11 @@ SpraypointRouting::SelectNextHop(uint32_t destinationRouter,
                     : m_tables.PointHop(m_router, destinationRouter, flow);
 }
 
+void
+SpraypointRouting::NotifyForward(uint32_t, bool, bool, uint64_t)
+{
+}
+
 const Spraypoint&
 SpraypointRouting::GetTables() const
 {
@@ -180,6 +185,7 @@ SpraypointRouting::RouteInput(Ptr<const Packet> p,
         NS_ABORT_MSG_IF(fabric == m_fabricPorts.end(),
                         "router " << m_router << " routed to non-neighbor " << next);
         port = fabric->second.device;
+        NotifyForward(next, small, fromHost, bytes);
     }
 
     auto route = Create<Ipv4Route>();

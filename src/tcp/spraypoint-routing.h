@@ -79,6 +79,10 @@ class SpraypointRouting : public ns3::Ipv4RoutingProtocol
                                    bool small,
                                    bool fromHost) const;
 
+    // Called for every packet forwarded to the neighbor next, with its IP bytes, so
+    // that a routing can measure its own ports.  Does nothing by default.
+    virtual void NotifyForward(uint32_t next, bool small, bool fromHost, uint64_t bytes);
+
     const Spraypoint& GetTables() const;
     uint32_t GetRouter() const;
 

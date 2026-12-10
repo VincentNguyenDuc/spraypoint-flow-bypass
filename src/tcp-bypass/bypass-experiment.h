@@ -13,13 +13,16 @@ namespace rng
 class BypassExperiment : public TcpExperiment
 {
   public:
-    BypassExperiment(const TcpExperimentConfig& config, BypassMode mode);
+    BypassExperiment(const TcpExperimentConfig& config,
+                     BypassMode mode,
+                     LoadAwareOptions loadAware = {});
 
   protected:
     ns3::Ptr<SpraypointRouting> CreateRouting(uint32_t router) override;
 
   private:
     BypassMode m_mode;
+    LoadAwareOptions m_loadAware;
     ShortestPaths m_paths;
 };
 

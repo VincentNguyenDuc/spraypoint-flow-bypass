@@ -28,7 +28,12 @@ ParseMode(const std::string& name)
     {
         return rng::BypassMode::SHORTEST;
     }
-    throw std::runtime_error("unknown bypass " + name + "; use none, adjacent, or shortest");
+    if (name == "load-aware")
+    {
+        return rng::BypassMode::LOAD_AWARE;
+    }
+    throw std::runtime_error("unknown bypass " + name +
+                             "; use none, adjacent, shortest, or load-aware");
 }
 
 } // namespace
@@ -38,14 +43,20 @@ main(int argc, char* argv[])
 {
     rng::TcpExperimentConfig config;
     std::string bypass = "none";
+    uint32_t loadAwareWindowUs = 50;
     CommandLine cmd(__FILE__);
     rng::AddTcpOptions(cmd, config);
-    cmd.AddValue("bypass", "Small-flow bypass: none, adjacent, or shortest", bypass);
+    cmd.AddValue("bypass", "Small-flow bypass: none, adjacent, shortest, or load-aware", bypass);
+    cmd.AddValue("loadAwareWindowUs",
+                 "load-aware: how often each router recomputes its spray weights",
+                 loadAwareWindowUs);
     cmd.Parse(argc, argv);
 
     try
     {
-        rng::BypassExperiment(config, ParseMode(bypass)).Run();
+        rng::LoadAwareOptions loadAware;
+        loadAware.window = MicroSeconds(loadAwareWindowUs);
+        rng::BypassExperiment(config, ParseMode(bypass), loadAware).Run();
     }
     catch (const std::exception& error)
     {
