@@ -149,3 +149,40 @@ d$: 6.4 at $S = 10\%$, 12.8 at 20\%.
 The formula assumes that two single-path pairs rarely share a link,
 which needs $d^2/n$ well above 1: it is 4.1 at the paper's scale and
 3.1 on our network.
+
+\subsection{Traffic engineering: a load-aware bypass}
+\label{sec:load-aware}
+
+In ns-3 the bypass costs far earlier than the models predict: its
+small flows crowd a few links, the queues there overflow, and each
+drop costs a timeout far longer than what the bypass saves
+(\secref{sec:h1}).
+We employ traffic engineering to keep other traffic off those links.
+
+The bypass pins each small flow to one of its pair's shortest paths,
+and those paths are fixed by the topology, so the links the bypass
+loads are known in advance.
+Large flows are the opposite: they are not hurt by a few extra hops,
+and Spraypoint already gives them many paths.
+The load-aware bypass uses that asymmetry: small flows keep their
+shortest paths, and large flows move out of their way.
+
+Each router measures where the small flows go.
+Over a short window (50\,\textmu s), it counts the small-flow bytes
+it forwards on each link, its own and those passing through, and the
+large bytes its hosts send.
+At the end of each window it splits those large bytes over its links
+so that each link's total evens out, filling first the links that
+carry the least small traffic, and uses the split as weights for the
+first hop of its hosts' large flows.
+A new large flow draws its first hop from those weights by its hash
+and keeps it, so TCP sees no reordering when the weights change.
+After the first hop, packets follow Spraypoint's tables as before.
+
+The first hop is where the change is cheap: Spraypoint already picks
+it at random, and its tables reach the destination from any neighbor,
+so weighting the draw keeps every guarantee.
+It is also the design's limit: a large flow can still cross a busy
+bypass link at a later hop, and a router sees only its own links.
+And it cannot help where the small flows alone overload a link, so it
+can push the knee back but not remove it.

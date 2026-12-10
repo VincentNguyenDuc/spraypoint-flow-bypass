@@ -8,7 +8,7 @@
   outweigh the gain?}
 \end{quote}
 
-We break this into three hypotheses:
+We break this into four hypotheses:
 \begin{description}[leftmargin=2.5em,style=nextline]
   \item[H1 (latency)]
     The bypass cuts small flows' FCT tail, most between neighbors,
@@ -18,11 +18,15 @@ We break this into three hypotheses:
     small flows' share of bytes or the load grows, direct links
     become hotspots and past a crossover the bypass makes things
     worse (\secref{sec:h2}).
-  \item[H3 (overhead)]
+  \item[H3 (traffic engineering)]
+    Moving large flows off the links the bypass loads recovers most of
+    its cost in timeouts, until the small flows alone overload their
+    paths (\secref{sec:h3}).
+  \item[H4 (overhead)]
     A switch pays one extra table lookup, negligible next to queueing,
     and a second set of ECMP groups, which must fit in its scarce ECMP
-    memory alongside Spraypoint's (\secref{sec:h3}).
+    memory alongside Spraypoint's (\secref{sec:h4}).
 \end{description}
 The paper's models, extended to the bypass, say when it should be
-free; packet-level simulations test that (H1, H2); and we close with
-what traffic engineering could recover (\secref{sec:next}).
+free; packet-level simulations test that (H1, H2); and a load-aware
+bypass tests what traffic engineering can recover (H3).

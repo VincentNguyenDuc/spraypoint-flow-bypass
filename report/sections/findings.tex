@@ -140,8 +140,13 @@ with a single path pay the most, so the gap is timing, not hashing.
 And its LP moves the sprayed traffic out of the bypass's way, which
 Spraypoint, spraying without regard to load, does not.
 
-\subsection{H3: cost on a switch}
+\subsection{H3: moving large flows out of the way}
 \label{sec:h3}
+
+\tbd{TODO: H3 results.}
+
+\subsection{H4: cost on a switch}
+\label{sec:h4}
 
 We reason about this rather than measure it.
 
@@ -173,27 +178,3 @@ calls of every size over one, so small and large calls would need
 separate connections.
 Streaming calls have no size up front, and the size that matters is
 each direction's: a small request can return a large response.
-
-\subsection{Next: traffic engineering}
-\label{sec:next}
-
-Our first idea was to tune the bypass offline: an operator sets which
-flows count as small, and with it $S$, so the model could bound $S$
-and a grid of simulations could pick the value that best trades the
-median's gain against the timeouts.
-But the safe $S$ moves with the traffic: a value that is free at one
-load costs at a slightly higher one, and a value that is free under a
-permutation costs when only a few routers send.
-Our simulations hold load and pattern fixed; a real network's shift
-over time, so a value tuned offline would not stay safe.
-The bypass has to adapt to the traffic as it runs.
-
-That is what traffic engineering could do, closing the gap between
-the model and the simulation.
-The model's LP is perfect traffic engineering: it knows every rate and
-routes around the bypass's links.
-A real fabric could approach it from either side: move large flows
-off the bypass's paths, as the LP does, or move small flows off a busy
-shortest path, back to spraying, or off pairs with $k = 1$ altogether.
-If the timeouts come mostly from the small flows' own bursts, as we
-suspect, the second should matter more; we leave both to future work.
