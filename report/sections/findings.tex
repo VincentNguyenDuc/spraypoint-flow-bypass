@@ -5,15 +5,15 @@ The paper's models, extended to the bypass, predict a knee: below some
 $S$ the bypass is free (\secref{sec:models-vs-sim}).
 The packet-level simulations show it costing far earlier, through
 timeouts, and first to the small flows it was meant to help
-(\secref{sec:h1}, \secref{sec:h2}).
+(\secref{sec:h1}).
 
 \subsection{The models against the checker}
 \label{sec:models-vs-sim}
 
 Figures~\ref{fig:models-k} and~\ref{fig:models-kept} set each model
 beside the checker on both networks.
-At the paper's scale the two nearly coincide; on our network the
-models drift by a few points but keep the same shape.
+At the paper's scale the two nearly coincide; on our smaller network
+the models drift a little but keep the same shape.
 
 \begin{figure}[t]
   \centering
@@ -24,10 +24,9 @@ models drift by a few points but keep the same shape.
 \end{figure}
 
 \paragraph{Where pairs sit.}
-$n$ and $d$ alone fix how far apart routers are.
-On both networks $d^2/n$ is a few, so nearly every router is within
-two hops of every other and most pairs are exactly two apart, as the
-path-length model predicts.
+$n$ and $d$ alone fix how far apart routers are: on both networks
+nearly every router is within two hops of every other, and most pairs
+are exactly two apart, as the path-length model predicts.
 Figure~\ref{fig:models-k} shows what the bypass trades for those
 pairs: Spraypoint spreads every pair over about $d$ edge-disjoint paths
 (the paper's Model~7.1), the bypass over its $k$ shortest ones, only a
@@ -50,101 +49,96 @@ neighboring pair does.
 \end{figure}
 
 \paragraph{Throughput kept.}
-Those single-path pairs set the cost: every permutation we drew holds
-at least one.
+Those single-path pairs set the cost, and every permutation holds
+some.
 While a pair's small bytes fit on its one link, the LP routes the
 rest of the traffic around them and the bypass is free; past that the
-link caps the pair and the throughput kept falls as $1/S$.
+link caps the pair and the throughput kept falls.
 Figure~\ref{fig:models-kept} shows this knee on both networks, and the
-model places it where the checker does: about 15\% on ours and 5\% at
-the paper's scale.
-Past the knee the model is a little optimistic: within a few points at
-the paper's scale, and up to twice that on ours, where, with $d^2/n$
-near 3, single-path pairs likely share links more often than the model
-assumes.
-Before the knee the checker sags by a few percent on our network,
-about as much as its LP's tolerance (about 3\%).
+model places it where the checker does.
+Past the knee the model is a little optimistic, more so on our
+network, where single-path pairs are likelier to share links than the
+model assumes; the small sag before the knee is within the LP's
+tolerance.
 
 \paragraph{Takeaway.}
 Whether the bypass is free comes down to whether each pair's small
 bytes fit in its $k$ shortest paths, and the models predict that from
 $n$, $d$ and $S$ alone.
-The paper's scale is the harsher of the two: each pair carries about
-three times the links' worth it does on our network, while $k$ barely
-grows, so its knee comes at a third of the $S$.
+The paper's scale is the harsher of the two: each pair carries more
+bytes there, while $k$ barely grows, so its knee comes at a smaller
+$S$.
 
-\subsection{H1: small flows' latency}
+\subsection{H1 and H2: what the bypass gains, and what it costs}
 \label{sec:h1}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{figures/small-fct-cdf.pdf}
-  \caption{Small flows' completion times under a permutation, with
-    the bypass (solid) and without (dashed), pooled over 3 topologies.
-    Each curve levels off at the share of flows that waited for no
-    timeout; the steps at 1 and 10\,ms are the retransmission and
-    connection timeouts.
-    Loads 0.2 and 0.4 are from 02, 0.9 from 03's matchings at $f = 1$,
-  the same permutation.}
-  \label{fig:small-fct}
-\end{figure}
-
-The bypass speeds up the typical small flow but slows its tail, the
-opposite of what we expected.
-In Figure~\ref{fig:small-fct}, below where the curves level off, the
-solid blue and orange curves sit left of the dashed ones: fewer hops
-save a small flow a few microseconds, about a fifth of its median at
-low load.
-Where the curves level off, though, the solid one often does so
-lower, and every flow above that line waited for a timeout of at
-least 1\,ms, hundreds of times what the bypass saves.
-So a few tenths of a percent more timeouts are enough to cancel the
-gain on average.
-
-How many more depends on $S$ and the load.
-At $S = 0.9\%$ the two curves level off together at every load, and
-the bypass is a pure gain.
-At $S = 30\%$ the gap opens with the load: at 0.9 the bypass leaves
-nearly two in five small flows waiting for a timeout, against about
-one in eight without, and even the median slows.
-$S = 8.3\%$ sits between, a few points lower at high load, which
-already outweighs its gain, though 8.3\% is below the model's knee
-(\secref{sec:h2}).
-
-\subsection{H2: the cost to other traffic}
 \label{sec:h2}
 
-Under the permutation, large flows pay later and less than the small
-flows: their mean completion time moves by a few percent until
-$S = 30\%$, where it rises by a fifth to two fifths at loads 0.3 to
-0.6, again through timeouts.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fct-cdf.pdf}
+  \caption{Completion times with the bypass (solid) and without
+    (dashed), pooled over 3 topologies, for two of 03's patterns at
+    $f = 1$: a clique, where every router sends to every other, and
+    matchings, where each sends to one partner (the permutation).
+    Each small-flow curve levels off at the share of flows that waited
+    for no timeout; the steps at 1 and 10\,ms are the retransmission
+    and connection timeouts.
+    Hubs behave like the clique, and at $f = 0.2$ the gains shrink
+  without changing the picture.}
+  \label{fig:fct-cdf}
+\end{figure*}
+
+The bypass speeds up the typical small flow, but where traffic
+concentrates it slows the tail, the opposite of what we expected.
+We simulated every pattern at both values of $f$, three loads and
+three values of $S$; Figure~\ref{fig:fct-cdf} shows the two patterns
+that bracket the rest.
+
+\paragraph{A small gain against a large loss.}
+In the matchings row, the solid curves start left of the dashed ones:
+fewer hops save a small flow a few microseconds.
+But where the curves level off, the solid ones often do so lower, and
+every flow above that line waited for a timeout, which costs far more
+than the bypass ever saves.
+So a few extra timeouts cancel the gain.
+They grow with $S$ and the load: with few small bytes the bypass is a
+gain, but as $S$ grows the cliff opens, until even the typical small
+flow is slower.
+Large flows, in the right column, pay later and less: their curves
+barely move until $S$ is large, and then their tail grows, again
+through timeouts.
+
+\paragraph{Who pays: pairs with a single shortest path.}
+Split by router pair, the cost follows $k$, as the model says.
+Neighbors gain the most, but they also pay first, and 2-hop pairs
+with $k = 1$ pay just as much, while pairs with many shortest paths
+barely notice; their large flows pay in the same order.
+The hotspot is not the direct link as such but any pair's only
+shortest path.
 
 \paragraph{The traffic pattern decides.}
-In 03, where every router sends to many others (clique and hubs), the
-bypass never cost either kind of flow more than a few percent, even at
-$S = 30\%$ and load 0.9; at $f = 1$ small flows got a fifth to a third faster on average, and
-large flows up to a tenth faster.
-With matchings, where each router sends to one other, it cost wherever
-the permutation did, and at $f = 0.2$ even at $S = 0.9\%$ from load
-0.6.
-This is the model's rule at work: what counts is each pair's small
-bytes against its $k$ shortest paths, and spreading a router's traffic
-over many partners keeps every pair's share small.
+Spread the same load over every partner, as in the clique row, and the
+cliff disappears: the bypass keeps its gain at every load, and at high
+load even speeds up the large flows, because each pair's small bytes now fit in
+its shortest paths.
+Hubs behave the same.
+When only a few routers send, each to one partner, the bypass costs
+even with few small bytes, not because it does worse but because Spraypoint does better:
+its sprayed paths find room among the idle routers, while the bypass
+stays on its $k$ paths.
+The paper sees the same effect against fat trees: ``the number of edge
+disjoint paths matters most when there are few senders'' (§9.3
+of~\cite{rng}).
 
 \paragraph{The model against the simulation.}
-The rule holds, but the threshold does not.
-At load $L$ a router's 6 hosts send $6L$ links' worth to its partner,
-so the model's knee, a pair with $k = 1$ filling its one link, comes
-at $S L \approx 1/6$, Figure~\ref{fig:models-kept}'s knee in these
-units.
-Under the permutation the bypass already costs at $S L$ of about 2\%:
-$S = 8.3\%$ loses at load 0.3 but not at 0.2.
-The model is the best case in two ways the network is not: its rates
-are steady, while real flows arrive in bursts that overflow the few
-queues on a pair's $k$ shortest paths; and its LP splits each pair
-over those paths and moves the sprayed traffic out of their way, while
-ECMP hashes each small flow onto one path and Spraypoint sprays
-without regard to load.
+The model's rule holds, but its threshold does not: the bypass costs
+well below the knee of Figure~\ref{fig:models-kept}.
+The model is the best case.
+Its rates are steady, while real flows arrive in bursts that overflow
+a pair's few queues long before its links are full on average; pairs
+with a single path pay the most, so the gap is timing, not hashing.
+And its LP moves the sprayed traffic out of the bypass's way, which
+Spraypoint, spraying without regard to load, does not.
 
 \subsection{H3: cost on a switch}
 \label{sec:h3}
@@ -187,9 +181,9 @@ Our first idea was to tune the bypass offline: an operator sets which
 flows count as small, and with it $S$, so the model could bound $S$
 and a grid of simulations could pick the value that best trades the
 median's gain against the timeouts.
-But the safe $S$ moves with the traffic: $S = 8.3\%$ is free at load
-0.2 and costs at 0.3, and $S = 0.9\%$ is free under a permutation but
-costs when a fifth of the routers send to one partner each.
+But the safe $S$ moves with the traffic: a value that is free at one
+load costs at a slightly higher one, and a value that is free under a
+permutation costs when only a few routers send.
 Our simulations hold load and pattern fixed; a real network's shift
 over time, so a value tuned offline would not stay safe.
 The bypass has to adapt to the traffic as it runs.

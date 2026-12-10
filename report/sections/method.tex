@@ -79,19 +79,14 @@ routers' hosts ask for.
 \autoref{tab:sweeps} lists the experiments, each run on 3 topology seeds.
 
 \paragraph{Metrics.}
-For small flows: the \textbf{median} completion time, the
-\textbf{timeout rate} (the share that waited for a retransmission or
-connection timeout, counted from each sender's TCP state), and the
-\textbf{clean p99} (the p99 of flows that did not, which is queueing
-alone).
-For large flows, the same split: the \textbf{timeout rate}, and the
-\textbf{clean throughput}, all the bytes of the flows that waited for
-no timeout over their total completion time.
-We keep the two apart because a timeout costs a large flow at least
-1\,ms, four times its usual completion time, so a few of them would
-swamp the queueing.
-Under a permutation, the \textbf{clean throughput kept} per router
-pair, with the bypass over without.
+For small and large flows apart: the \textbf{median} completion
+time, the \textbf{timeout rate} (the share that waited for a
+retransmission or connection timeout, counted from each sender's TCP
+state), and the \textbf{mean} completion time, which counts the
+timeouts and so is the bottom line.
+We report the timeout rate on its own because a timeout costs at
+least 1\,ms, far more than any queue, so a few of them can outweigh
+a gain in the median.
 
 \paragraph{The flow-level checker.}
 \label{sec:checker}
