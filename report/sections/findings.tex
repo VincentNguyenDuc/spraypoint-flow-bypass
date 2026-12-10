@@ -1,8 +1,11 @@
 \section{Findings}
 \label{sec:findings}
 
-\tbd{TODO: redoing the findings and their figures and tables from the
-  notebooks in experiments/analysis/.}
+The paper's models, extended to the bypass, predict a knee: below some
+$S$ the bypass is free (\secref{sec:models-vs-sim}).
+The packet-level simulations show it costing far earlier, through
+timeouts, and first to the small flows it was meant to help
+(\secref{sec:h1}, \secref{sec:h2}).
 
 \subsection{The models against the checker}
 \label{sec:models-vs-sim}
@@ -73,12 +76,75 @@ grows, so its knee comes at a third of the $S$.
 \subsection{H1: small flows' latency}
 \label{sec:h1}
 
-\tbd{TODO}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/small-fct-cdf.pdf}
+  \caption{Small flows' completion times under a permutation, with
+    the bypass (solid) and without (dashed), pooled over 3 topologies.
+    Each curve levels off at the share of flows that waited for no
+    timeout; the steps at 1 and 10\,ms are the retransmission and
+    connection timeouts.
+    Loads 0.2 and 0.4 are from 02, 0.9 from 03's matchings at $f = 1$,
+  the same permutation.}
+  \label{fig:small-fct}
+\end{figure}
+
+The bypass speeds up the typical small flow but slows its tail, the
+opposite of what we expected.
+In Figure~\ref{fig:small-fct}, below where the curves level off, the
+solid blue and orange curves sit left of the dashed ones: fewer hops
+save a small flow a few microseconds, about a fifth of its median at
+low load.
+Where the curves level off, though, the solid one often does so
+lower, and every flow above that line waited for a timeout of at
+least 1\,ms, hundreds of times what the bypass saves.
+So a few tenths of a percent more timeouts are enough to cancel the
+gain on average.
+
+How many more depends on $S$ and the load.
+At $S = 0.9\%$ the two curves level off together at every load, and
+the bypass is a pure gain.
+At $S = 30\%$ the gap opens with the load: at 0.9 the bypass leaves
+nearly two in five small flows waiting for a timeout, against about
+one in eight without, and even the median slows.
+$S = 8.3\%$ sits between, a few points lower at high load, which
+already outweighs its gain, though 8.3\% is below the model's knee
+(\secref{sec:h2}).
 
 \subsection{H2: the cost to other traffic}
 \label{sec:h2}
 
-\tbd{TODO}
+Under the permutation, large flows pay later and less than the small
+flows: their mean completion time moves by a few percent until
+$S = 30\%$, where it rises by a fifth to two fifths at loads 0.3 to
+0.6, again through timeouts.
+
+\paragraph{The traffic pattern decides.}
+In 03, where every router sends to many others (clique and hubs), the
+bypass never cost either kind of flow more than a few percent, even at
+$S = 30\%$ and load 0.9; at $f = 1$ small flows got a fifth to a third faster on average, and
+large flows up to a tenth faster.
+With matchings, where each router sends to one other, it cost wherever
+the permutation did, and at $f = 0.2$ even at $S = 0.9\%$ from load
+0.6.
+This is the model's rule at work: what counts is each pair's small
+bytes against its $k$ shortest paths, and spreading a router's traffic
+over many partners keeps every pair's share small.
+
+\paragraph{The model against the simulation.}
+The rule holds, but the threshold does not.
+At load $L$ a router's 6 hosts send $6L$ links' worth to its partner,
+so the model's knee, a pair with $k = 1$ filling its one link, comes
+at $S L \approx 1/6$, Figure~\ref{fig:models-kept}'s knee in these
+units.
+Under the permutation the bypass already costs at $S L$ of about 2\%:
+$S = 8.3\%$ loses at load 0.3 but not at 0.2.
+The model is the best case in two ways the network is not: its rates
+are steady, while real flows arrive in bursts that overflow the few
+queues on a pair's $k$ shortest paths; and its LP splits each pair
+over those paths and moves the sprayed traffic out of their way, while
+ECMP hashes each small flow onto one path and Spraypoint sprays
+without regard to load.
 
 \subsection{H3: cost on a switch}
 \label{sec:h3}
@@ -113,3 +179,27 @@ calls of every size over one, so small and large calls would need
 separate connections.
 Streaming calls have no size up front, and the size that matters is
 each direction's: a small request can return a large response.
+
+\subsection{Next: traffic engineering}
+\label{sec:next}
+
+Our first idea was to tune the bypass offline: an operator sets which
+flows count as small, and with it $S$, so the model could bound $S$
+and a grid of simulations could pick the value that best trades the
+median's gain against the timeouts.
+But the safe $S$ moves with the traffic: $S = 8.3\%$ is free at load
+0.2 and costs at 0.3, and $S = 0.9\%$ is free under a permutation but
+costs when a fifth of the routers send to one partner each.
+Our simulations hold load and pattern fixed; a real network's shift
+over time, so a value tuned offline would not stay safe.
+The bypass has to adapt to the traffic as it runs.
+
+That is what traffic engineering could do, closing the gap between
+the model and the simulation.
+The model's LP is perfect traffic engineering: it knows every rate and
+routes around the bypass's links.
+A real fabric could approach it from either side: move large flows
+off the bypass's paths, as the LP does, or move small flows off a busy
+shortest path, back to spraying, or off pairs with $k = 1$ altogether.
+If the timeouts come mostly from the small flows' own bursts, as we
+suspect, the second should matter more; we leave both to future work.

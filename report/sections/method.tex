@@ -48,6 +48,17 @@ at packet level, so the flow-level checker covers that scale.
 Links run at 100\,Gbps with 500\,ns of propagation delay.
 Router queues hold 100 packets and host queues 1{,}000, and both drop
 packets when full.
+The 6 hosts keep the network from being a bottleneck by design: at
+full load they ask for 600\,Gbps per router, just under the 7 links'
+worth ($d/r$, with $r = 2.83$ from the checker) that the fabric gives
+a router under a permutation, the worst case, with the best split
+over paths.
+02's loads, up to 0.4, use about a third of that, and 03's highest,
+0.9, about three quarters.
+Drops come from bursts meeting in the 100-packet router queues, and
+in 03 also from patterns that aim many flows at a few routers; hosts
+almost never drop packets on their way into the network (fewer than
+one in 100{,}000).
 TCP uses a 1\,ms minimum retransmission timeout (RTO) and a 10\,ms
 connection timeout, and every flow opens its own connection.
 
@@ -73,13 +84,14 @@ For small flows: the \textbf{median} completion time, the
 connection timeout, counted from each sender's TCP state), and the
 \textbf{clean p99} (the p99 of flows that did not, which is queueing
 alone).
-For large flows: each flow's \textbf{goodput}, its bytes over its
-completion time, as the mean and the slowest 10\%; not the slowest
-1\%, since a large flow that waits for a timeout lands at about the
-same goodput, so the slowest 1\% only says whether more than 1\% did.
-Under a permutation, the \textbf{throughput kept} per router pair, its
-large-flow goodput with the bypass over the same pair's without it,
-and its minimum over pairs, the \textbf{worst pair}.
+For large flows, the same split: the \textbf{timeout rate}, and the
+\textbf{clean throughput}, all the bytes of the flows that waited for
+no timeout over their total completion time.
+We keep the two apart because a timeout costs a large flow at least
+1\,ms, four times its usual completion time, so a few of them would
+swamp the queueing.
+Under a permutation, the \textbf{clean throughput kept} per router
+pair, with the bypass over without.
 
 \paragraph{The flow-level checker.}
 \label{sec:checker}
