@@ -9,6 +9,15 @@ import polars.selectors as cs
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS_ROOT = ROOT / "experiments" / "results"
+# Where the notebooks write the report's figures and tables.
+REPORT_FIGURES = ROOT / "report" / "figures"
+REPORT_TABLES = ROOT / "report" / "tables"
+
+# Matplotlib settings for the report's figures: Times at the two-column page's sizes.
+PAPER_STYLE = {"font.family": "serif", "font.serif": ["Times", "STIXGeneral"], "mathtext.fontset": "stix",
+               "font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8, "legend.fontsize": 7,
+               "xtick.labelsize": 7, "ytick.labelsize": 7, "lines.linewidth": 1, "lines.markersize": 3.5,
+               "axes.grid": True, "grid.color": "#e7e7e7", "axes.spines.top": False, "axes.spines.right": False}
 
 # Flows starting this close to either end of a run are left out: the network starts
 # empty and drains at the end, so they see less load.
@@ -171,16 +180,27 @@ def small_flow_stats(flows, by):
     )
 
 
-def goodput_stats(flows, by):
-    """Per group of large flows: how many, and their goodput in Gbps, as the mean and the
-    50th, 10th and 1st percentiles.  The low percentiles are the slowest flows, which a
-    hotspot hurts first."""
-    goodput = pl.col("goodput_gbps")
+def throughput(where=None):
+    """An expression for a group of flows' throughput in Gbps, over only the flows where
+    the condition holds if given: all their bytes over their total completion time, what
+    the group gets sending its flows one after another.  Unlike the mean of each flow's
+    goodput, it weighs a slow flow by the time it takes, so a few fast flows can't hide it."""
+    bytes_, fct = pl.col("bytes"), pl.col("fct_us")
+    if where is not None:
+        bytes_, fct = bytes_.filter(where), fct.filter(where)
+    return bytes_.sum() * 8 / (fct.sum() * 1e3)
+
+
+def large_flow_stats(flows, by):
+    """Per group of large flows: how many, their clean throughput (see throughput) over the
+    flows that waited for no timeout, which is queueing alone, and the percentage that
+    waited for a timeout."""
+    clean = pl.col("timeout") == "none"
     return (
         flows.filter(pl.col("class") == "large")
         .group_by(by)
-        .agg(flows=pl.len(), mean=goodput.mean(), p50=percentile(goodput, 0.5),
-             p10=percentile(goodput, 0.1), p1=percentile(goodput, 0.01))
+        .agg(flows=pl.len(), clean_throughput=throughput(clean),
+             timeout_pct=100 * pl.col("timeout").is_in(TIMEOUTS).mean())
         .sort(by)
     )
 
@@ -206,3 +226,39 @@ def pair_modes(table, by):
     bypass's columns suffixed _bypass."""
     modes = {mode: table.filter(pl.col("bypass") == mode).drop("bypass") for mode in MODES}
     return modes["none"].join(modes["shortest"], on=by, suffix="_bypass").sort(by)
+
+
+def change(column):
+    """The bypass's change in a column of pair_modes' output, in percent."""
+    return 100 * (pl.col(f"{column}_bypass") / pl.col(column) - 1)
+
+
+def small_flow_change(flows, by):
+    """Per group of small flows, the bypass's change: median and clean p99 FCT (%), and the
+    timeout rate without and with it, as their difference in percentage points (both modes
+    run the same flows, so the share that timed out only because of the bypass) and ratio."""
+    stats = pair_modes(small_flow_stats(flows, by + ["bypass"]), by)
+    return stats.select(
+        *by,
+        change("median_us").alias("median %"),
+        change("clean_p99_us").alias("clean p99 %"),
+        pl.col("timeout_pct").alias("timeouts, none"),
+        pl.col("timeout_pct_bypass").alias("timeouts, bypass"),
+        (pl.col("timeout_pct_bypass") - pl.col("timeout_pct")).alias("timeouts Δ (points)"),
+        (pl.col("timeout_pct_bypass") / pl.col("timeout_pct")).alias("timeouts ×"),
+    )
+
+
+def large_flow_change(flows, by):
+    """Per group of large flows, the bypass's change: clean throughput (%), and the timeout
+    rate without and with it, as their difference in percentage points.  The two are kept
+    apart: a timeout costs a large flow at least 1 ms, so a few of them swamp the queueing
+    that clean throughput measures."""
+    stats = pair_modes(large_flow_stats(flows, by + ["bypass"]), by)
+    return stats.select(
+        *by,
+        change("clean_throughput").alias("clean throughput %"),
+        pl.col("timeout_pct").alias("timeouts, none"),
+        pl.col("timeout_pct_bypass").alias("timeouts, bypass"),
+        (pl.col("timeout_pct_bypass") - pl.col("timeout_pct")).alias("timeouts Δ (points)"),
+    )
