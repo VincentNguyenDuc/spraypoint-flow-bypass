@@ -23,7 +23,8 @@
     setting with and without the bypass on the same flows, on 3
     topology seeds.
     $f$ is the share of routers that send; $S$ is the small flows'
-  share of bytes, set by small flows of 1, 10 or 47.6\,KB.}
+  share of bytes, set by small flows of 1, 10 or 47.6\,KB against 1\,MB
+  large flows, one flow in ten.}
   \label{tab:sweeps}
 \end{table*}
 
@@ -40,43 +41,38 @@ what to expect and why.
 \label{sec:experiments}
 
 \paragraph{Simulated network.}
-The paper's models hold when the degree is large enough for random
-paths to spread, $d \ge 2(\ln n + 5)$ (§7 of~\cite{rng}).
-We simulate $n = 128$ routers of degree $d = 20$, inside that regime,
-each with 6 hosts; the paper's 1{,}000 routers are too many to simulate
-at packet level, so the flow-level checker covers that scale.
-Links run at 100\,Gbps with 500\,ns of propagation delay.
-Router queues hold 100 packets and host queues 1{,}000, and both drop
-packets when full.
-The 6 hosts keep the network from being a bottleneck by design: at
-full load they ask for 600\,Gbps per router, just under the 7 links'
-worth ($d/r$, with $r = 2.83$ from the checker) that the fabric gives
-a router under a permutation, the worst case, with the best split
-over paths.
-02's loads, up to 0.4, use about a third of that, and 03's highest,
-0.9, about three quarters.
-Drops come from bursts meeting in the 100-packet router queues, and
-in 03 also from patterns that aim many flows at a few routers; hosts
-almost never drop packets on their way into the network (fewer than
-one in 100{,}000).
-TCP uses a 1\,ms minimum retransmission timeout (RTO) and a 10\,ms
-connection timeout, and every flow opens its own connection.
+We want a network small enough to simulate packet by packet, yet in
+the regime where the paper's models hold, with enough links per
+router for random paths to spread (§7 of~\cite{rng}).
+We use $n = 128$ routers of degree $d = 20$ and leave the paper's
+scale to the flow-level checker.
+Each router has 6 hosts, so that at full load they ask for just under
+what the fabric can carry in the worst case, a permutation: the
+fabric is never the bottleneck by design, and drops come only from
+the congestion we want to study, bursts meeting in a router queue or
+patterns that aim many flows at a few routers.
+Links run at 100\,Gbps, router queues are shallow (100 packets) and
+drop when full, and TCP uses a 1\,ms minimum retransmission timeout
+(RTO), so a single drop costs far more than any queue.
+Every flow opens its own connection.
 
 \paragraph{Traffic.}
-Flows start at random times (a Poisson process) over 4\,ms; 10\% are
-1\,MB and the rest small, of 1, 10 or 47.6\,KB, which sets $S$, the
-small flows' share of bytes, to 0.9, 8.3 or 30\%.
-We use the paper's three traffic patterns between routers (§9.3
-of~\cite{rng}), each on an \emph{active} share $f$ of the routers:
-in a \emph{clique} the active routers send to each other, with
-\emph{hubs} they send to and receive from every router, and with
-\emph{matchings} each sends to one partner.
-At $f = 1$, clique and hubs are uniform traffic and matchings is a
-permutation, the worst case for throughput~\cite{namyar}; at
-$f = 0.2$ the traffic concentrates on a fifth of the routers.
+We vary three things that should decide what the bypass costs: how
+much of the traffic is small, where the traffic goes, and how busy the
+network is.
+Most flows are small and a few are large, and they start at random
+times; the small flows' size sets $S$, their share of bytes, from
+almost nothing to a large share.
+For where the traffic goes, we use the paper's three patterns between
+routers, clique, hubs and matchings (§9.3 of~\cite{rng}), each on an
+\emph{active} share $f$ of the routers.
+With every router active, matchings is a permutation, the worst case
+for throughput~\cite{namyar}; with a few active, the traffic
+concentrates on them.
 The \emph{offered load} is the share of link capacity that the busiest
 routers' hosts ask for.
-\autoref{tab:sweeps} lists the experiments, each run on 3 topology seeds.
+\autoref{tab:sweeps} lists the values of each, every setting run on 3
+topology seeds.
 
 \paragraph{Metrics.}
 For small and large flows apart: the \textbf{median} completion
