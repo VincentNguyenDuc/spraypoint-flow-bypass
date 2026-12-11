@@ -8,6 +8,8 @@ CSE 561 · Autumn 2026
 
 Vincent Nguyen, Yusong Yan, Cheng Peng
 
+[vincentnguyenduc.github.io/spraypoint-small-flow-bypass](https://vincentnguyenduc.github.io/spraypoint-small-flow-bypass/)
+
 Note:
 Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; they add up to about 7 minutes, leaving a minute of slack.
 (10 s) One sentence: we tried giving small flows a shortcut through RNG, and found out what the shortcut costs.

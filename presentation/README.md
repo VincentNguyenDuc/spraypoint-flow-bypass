@@ -6,7 +6,10 @@ lead discussion: `public/slides.md` holds the slides, `public/index.html` the di
 
 ## View
 
-The slides load their markdown and data over HTTP, so serve the folder rather than opening the file:
+Online at <https://vincentnguyenduc.github.io/spraypoint-small-flow-bypass/>, deployed from the
+GitHub mirror by `.github/workflows/pages.yml` whenever the slides change on main.
+
+Locally: the slides load their markdown and data over HTTP, so serve the folder rather than opening the file:
 
     python3 -m http.server -d presentation/public 8000
 
