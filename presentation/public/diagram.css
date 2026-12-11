@@ -1,0 +1,344 @@
+/* Network diagrams (diagram.js). Coordinates are in diagram px; the slot scales them down. */
+
+.reveal .net-slot {
+  position: relative;
+  z-index: 1; /* keeps tooltips above the step captions that follow */
+  margin: 0 auto;
+}
+
+.net {
+  --c: var(--muted);
+  --fail: #ff6b6b;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  font-family: var(--r-main-font);
+  font-size: 16px;
+  line-height: 1.2;
+  text-align: left;
+  color: var(--text);
+}
+
+.net > div,
+.net > svg {
+  position: absolute;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.net > svg {
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+/* Colors per role */
+.net .rt { --c: #4f8cff; }   /* routers */
+.net .lg { --c: #b197fc; }   /* large flows, sprayed */
+.net .sm { --c: #5fd4c4; }   /* small flows, bypassed */
+.net .ext { --c: var(--muted); }
+
+.net .region {
+  border: 1.5px solid color-mix(in srgb, var(--c) 50%, transparent);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.net .region.group {
+  border-style: dashed;
+  border-radius: 14px;
+  background: none;
+}
+
+.net .badge {
+  height: 30px;
+  padding: 0 16px;
+  border: 1.5px solid var(--c);
+  border-radius: 15px;
+  background: var(--bg);
+  color: var(--c);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 27px;
+  white-space: nowrap;
+}
+
+.net .n {
+  width: 120px;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 2px solid var(--c);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--heading);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.net .n b {
+  font-weight: 700;
+}
+
+.net .n small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.net .n.pill {
+  border-width: 1.5px;
+  border-radius: 22px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.net .chip {
+  padding: 1px 8px;
+  border: 1px solid #5fd4c4;
+  border-radius: 8px;
+  color: #5fd4c4;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.net .lbl {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.net .lbl.c { transform: translateX(-50%); }
+.net .lbl.i { font-style: italic; }
+
+/* Links */
+.net line,
+.net path {
+  stroke: var(--c);
+  fill: none;
+}
+
+.net .edge { stroke-width: 2.5; stroke-linecap: round; opacity: 0.7; }
+.net .host { stroke-width: 2; stroke-dasharray: 4 4; opacity: 0.6; }
+
+/* Highlight states, set by diagram.js */
+.net .n,
+.net line,
+.net path,
+.net rect {
+  transition: opacity 0.3s, border-color 0.3s, stroke 0.3s, box-shadow 0.3s, background 0.3s;
+}
+
+.net.focus :is(line, path, rect):not(.hl, .fail, .ok) {
+  opacity: 0.3;
+}
+
+/* Dim nodes without making them see-through, so links stay hidden behind them */
+.net.focus .n:not(.hl, .fail, .ok) {
+  border-color: color-mix(in srgb, var(--c) 30%, var(--surface));
+}
+
+.net.focus .n:not(.hl, .fail, .ok) > *,
+.net.focus .n:not(.hl, .fail, .ok):not(:has(*)) {
+  color: color-mix(in srgb, var(--heading) 30%, var(--surface));
+}
+
+.net.focus .n:not(.hl, .fail, .ok) :is(small, .chip) {
+  opacity: 0.4;
+}
+
+.net .hl {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 30%, transparent),
+              0 0 28px color-mix(in srgb, var(--c) 60%, transparent);
+}
+
+.net .fail {
+  --c: var(--fail);
+}
+
+.net .n.fail {
+  background: color-mix(in srgb, var(--fail) 18%, var(--surface));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--fail) 50%, transparent);
+}
+
+.net :is(line, path).hl {
+  stroke-width: 4;
+  opacity: 1;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+
+.net :is(line, path).fail {
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+  opacity: 1;
+}
+
+/* The "fixed" view of a lesson step */
+.net .ok {
+  --c: var(--ok);
+}
+
+.net .n.ok {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 30%, transparent),
+              0 0 28px color-mix(in srgb, var(--ok) 50%, transparent);
+}
+
+.net :is(line, path).ok {
+  stroke-width: 4;
+  opacity: 1;
+}
+
+.net .lbl.ok {
+  color: var(--ok);
+}
+
+/* Optional elements appear only when a step names them */
+.net .opt,
+.net.focus .opt:not(.hl, .fail, .ok) {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.net .opt:is(.hl, .fail, .ok) {
+  opacity: 1;
+}
+
+.net .divider {
+  border-left: 2px dashed var(--c);
+}
+
+/* Step captions under a diagram: stacked, one visible at a time */
+.reveal ol.steps {
+  display: grid;
+  max-width: 860px;
+  margin: 0.7em auto 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.58em;
+}
+
+.reveal ol.steps li {
+  grid-area: 1 / 1;
+  position: relative;
+  min-height: 2.6em;
+  margin: 0;
+  padding-left: 2.2em;
+}
+
+.reveal ol.steps li[data-n]::before {
+  content: attr(data-n);
+  position: absolute;
+  left: 0;
+  top: 0.05em;
+  width: 1.5em;
+  height: 1.5em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.reveal ol.steps b {
+  color: var(--accent-light);
+}
+
+/* Last step of a case: the lesson. <li class="lesson" data-n="✓"> */
+.reveal ol.steps li.lesson::before {
+  background: var(--ok);
+  color: var(--bg);
+}
+
+.reveal ol.steps li.lesson b {
+  color: var(--ok);
+}
+
+/* Traffic routes: a glowing line in the network's color, with bright dots flowing along it */
+.net .route-base,
+.net .route-base.hl {
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 8px var(--c));
+}
+
+.net .route {
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 17;
+}
+
+.net .route.hl {
+  stroke-width: 7;
+  animation: net-flow 0.7s linear infinite;
+}
+
+@keyframes net-flow {
+  to { stroke-dashoffset: -18; }
+}
+
+/* Hover details: <div data-tip="..."> */
+.net [data-tip] {
+  cursor: help;
+}
+
+.net [data-tip]:hover {
+  z-index: 10;
+}
+
+.net [data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 380px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+/* Elements near the bottom of a diagram open their tooltip upward */
+.net [data-tip].tip-up:hover::after {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+/* Routers drawn as circles: <div class="n rt r"> */
+.net .n.r {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+
+/* Spray weights on a router's links, shown by a step */
+.net .w {
+  padding: 2px 10px;
+  border: 1.5px solid var(--c);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--c);
+  font-size: 15px;
+  font-weight: 700;
+}

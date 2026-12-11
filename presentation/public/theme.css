@@ -1,0 +1,503 @@
+/* Dark blue theme, layered on top of reveal.js black.css */
+
+:root {
+  --bg: #0b1220;
+  --bg-glow: #12213f;
+  --surface: #131d33;
+  --border: #23314f;
+  --text: #d6e0f0;
+  --muted: #8395b8;
+  --heading: #f3f7ff;
+  --accent: #4f8cff;
+  --accent-light: #8ec5ff;
+  --ok: #4ade80;
+
+  --r-background-color: var(--bg);
+  --r-main-font: "Inter", system-ui, sans-serif;
+  --r-main-font-size: 34px;
+  --r-main-color: var(--text);
+  --r-heading-font: "Inter", system-ui, sans-serif;
+  --r-heading-color: var(--heading);
+  --r-heading-text-transform: none;
+  --r-heading-font-weight: 700;
+  --r-heading-letter-spacing: -0.02em;
+  --r-heading1-size: 2.4em;
+  --r-heading2-size: 1.5em;
+  --r-heading3-size: 1.1em;
+  --r-code-font: "JetBrains Mono", ui-monospace, monospace;
+  --r-link-color: var(--accent-light);
+  --r-link-color-hover: #ffffff;
+  --r-link-color-dark: var(--accent);
+  --r-selection-background-color: rgba(79, 140, 255, 0.5);
+}
+
+.reveal-viewport {
+  background: radial-gradient(ellipse at 85% 0%, var(--bg-glow) 0%, var(--bg) 60%);
+}
+
+/* Content slides: left-aligned, heading with an accent bar */
+.reveal .slides section {
+  text-align: left;
+}
+
+.reveal h2 {
+  padding-bottom: 0.35em;
+  margin-bottom: 0.9em;
+  position: relative;
+}
+
+.reveal h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 2.5em;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-light));
+}
+
+.reveal h3 {
+  color: var(--accent-light);
+}
+
+.reveal ul,
+.reveal ol {
+  display: block;
+  margin-left: 1.1em;
+  font-size: 0.8em;
+}
+
+.reveal li {
+  margin: 0.35em 0;
+}
+
+.reveal li::marker {
+  color: var(--accent);
+}
+
+.reveal strong {
+  color: var(--accent-light);
+}
+
+.reveal em {
+  color: var(--heading);
+}
+
+/* Code */
+.reveal code {
+  font-size: 0.85em;
+}
+
+.reveal :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--accent-light);
+}
+
+.reveal pre {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.reveal pre code.hljs {
+  padding: 0.8em 1em;
+  background: var(--surface);
+}
+
+/* Tables */
+.reveal table {
+  margin: 0;
+  font-size: 0.75em;
+}
+
+.reveal table th {
+  color: var(--heading);
+  background: var(--surface);
+}
+
+.reveal table th,
+.reveal table td {
+  padding: 0.4em 0.8em;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Slide with a large table: <!-- .slide: class="compact" --> */
+.reveal section.compact h2 {
+  font-size: 1.15em;
+  margin-bottom: 0.5em;
+}
+
+.reveal section.compact table {
+  font-size: 0.6em;
+}
+
+.reveal section.compact table th,
+.reveal section.compact table td {
+  padding: 0.3em 0.6em;
+}
+
+/* Blockquotes */
+.reveal blockquote {
+  width: auto;
+  font-size: 0.8em;
+  margin: 1em 0;
+  padding: 0.5em 1em;
+  font-style: normal;
+  color: var(--heading);
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  box-shadow: none;
+}
+
+/* Title slide: <!-- .slide: class="title" --> */
+.reveal .slides section.title {
+  text-align: center;
+}
+
+.reveal section.title h1 {
+  margin-bottom: 0.3em;
+  background: linear-gradient(90deg, var(--heading), var(--accent-light));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.reveal section.title h1 + p {
+  font-size: 1.05em;
+  color: var(--text);
+  margin-bottom: 1.6em;
+}
+
+.reveal section.title p {
+  color: var(--muted);
+  font-size: 0.8em;
+  margin: 0.3em 0;
+}
+
+/* Section divider slide: <!-- .slide: class="section" --> */
+.reveal .slides section.section {
+  text-align: center;
+}
+
+.reveal section.section h2 {
+  font-size: 2em;
+}
+
+.reveal section.section h2::after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Case-study slide with a diagram: <!-- .slide: class="case" --> */
+.reveal section.case h2 {
+  font-size: 1.15em;
+  margin-bottom: 0.5em;
+}
+
+.reveal p.caption {
+  margin-top: 0.8em;
+  font-size: 0.55em;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Three columns of lists: <div class="cols3"> */
+.reveal .cols3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2em;
+  font-size: 0.52em;
+}
+
+.reveal .cols3 h3 {
+  margin-bottom: 0.5em;
+  font-size: 1.4em;
+}
+
+.reveal .cols3 ul {
+  margin-left: 1.1em;
+  font-size: 1em;
+}
+
+/* Horizontal bars: <div class="bars"><div class="bar"><span/><i style="--v:30%"/><b/></div></div> */
+.reveal .bars {
+  display: grid;
+  gap: 0.6em;
+  margin: 0.8em 0 1em;
+  font-size: 0.6em;
+}
+
+.reveal .bar {
+  display: grid;
+  grid-template-columns: 8em 1fr 4em;
+  align-items: center;
+  gap: 0.8em;
+}
+
+.reveal .bar i {
+  --c: var(--accent);
+  position: relative;
+  height: 1.4em;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--c) var(--v), var(--surface) var(--v));
+}
+
+/* 50% mark: below this residual capacity a MOp needs a drain */
+.reveal .bar i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.3em;
+  bottom: -0.3em;
+  border-left: 2px dashed var(--muted);
+}
+
+.reveal .bar.bad i {
+  --c: #ff6b6b;
+}
+
+.reveal .bar b {
+  color: var(--heading);
+}
+
+/* Small muted text, e.g. citations */
+.reveal small,
+.reveal .muted {
+  color: var(--muted);
+}
+
+/* Chrome */
+.reveal .controls {
+  color: var(--accent);
+}
+
+.reveal .progress {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--accent);
+}
+
+/* Slide minimap (minimap.js) */
+#minimap-toggle {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 50;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+#minimap-toggle:hover,
+#minimap-toggle[aria-expanded="true"] {
+  color: var(--accent-light);
+  border-color: var(--accent);
+}
+
+#minimap {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  width: 260px;
+  padding: 70px 12px 16px;
+  box-sizing: border-box;
+  background: rgba(11, 18, 32, 0.96);
+  border-right: 1px solid var(--border);
+  font-family: var(--r-main-font);
+  transform: translateX(-100%);
+  transition: transform 0.2s ease;
+}
+
+.minimap-open #minimap {
+  transform: none;
+}
+
+.minimap-open > .reveal {
+  margin-left: 260px;
+  width: calc(100% - 260px);
+}
+
+.minimap-title {
+  position: absolute;
+  top: 25px;
+  left: 66px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#minimap > ol {
+  height: 100%;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#minimap > ol > li > button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 10px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+#minimap .thumb {
+  position: relative;
+  display: block;
+  width: 208px;
+  height: 152px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 6px;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+  background: var(--bg);
+}
+
+#minimap > ol > li > button:hover .thumb {
+  outline-color: var(--accent-light);
+}
+
+#minimap > ol > li.active .thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* 960x700 slide at 1/5 size, with a small margin */
+#minimap .thumb .slides {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: 960px;
+  height: 700px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  transform: translate(8px, 6px) scale(0.2);
+  transform-origin: 0 0;
+}
+
+#minimap .thumb .slides > section {
+  display: block;
+  position: static;
+}
+
+#minimap .thumb-num {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  font-family: var(--r-code-font);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+#minimap > ol > li.active .thumb-num {
+  color: var(--accent-light);
+}
+
+/* Narrow screens: overlay instead of shrinking the deck */
+@media (max-width: 700px) {
+  .minimap-open > .reveal {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@media print {
+  #minimap,
+  #minimap-toggle {
+    display: none;
+  }
+}
+
+.reveal .slide-number {
+  font-family: var(--r-code-font);
+  font-size: 14px;
+  color: var(--muted);
+  background: transparent;
+  left: 16px;
+  right: auto;
+  bottom: 16px;
+}
+
+.reveal p.lead {
+  font-size: 0.8em;
+}
+
+/* Struck-out fragment fades back: <span class="fragment strike"> */
+.reveal .fragment.strike.visible {
+  color: var(--muted);
+}
+
+/* Principle slide: <!-- .slide: class="principle" --> */
+.reveal section.principle h2::before {
+  content: "Principle";
+  display: block;
+  margin-bottom: 0.3em;
+  font-size: 0.35em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ok);
+}
+
+.reveal section.principle.proposed h2::before {
+  content: "Proposed principle";
+}
+
+/* Lesson callout: <p class="lesson"> */
+.reveal p.lesson {
+  margin: 0.8em 0 0;
+  padding: 0.5em 1em;
+  border-left: 4px solid var(--ok);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+  font-size: 0.6em;
+}
+
+.reveal p.lesson b {
+  color: var(--ok);
+}
+
+/* Two columns of lists: <div class="cols2"> */
+.reveal .cols2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5em;
+  font-size: 0.62em;
+}
+
+.reveal .cols2 h3 {
+  margin-bottom: 0.5em;
+  font-size: 1.3em;
+}
+
+.reveal .cols2 ul {
+  margin-left: 1.1em;
+  font-size: 1em;
+}

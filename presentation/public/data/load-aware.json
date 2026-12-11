@@ -1,0 +1,269 @@
+{
+ "batch": "2026-12-09_224210_21c7efc",
+ "rows": [
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.3,
+   "kind": "large",
+   "bypass": "load-aware",
+   "timeouts": 0.364,
+   "mean": 289.14,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.3,
+   "kind": "large",
+   "bypass": "none",
+   "timeouts": 0.317,
+   "mean": 285.961,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.3,
+   "kind": "large",
+   "bypass": "shortest",
+   "timeouts": 0.364,
+   "mean": 287.429,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.3,
+   "kind": "small",
+   "bypass": "load-aware",
+   "timeouts": 0.455,
+   "mean": 26.325,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.3,
+   "kind": "small",
+   "bypass": "none",
+   "timeouts": 0.403,
+   "mean": 29.65,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.3,
+   "kind": "small",
+   "bypass": "shortest",
+   "timeouts": 0.579,
+   "mean": 33.448,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.6,
+   "kind": "large",
+   "bypass": "load-aware",
+   "timeouts": 5.036,
+   "mean": 925.007,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.6,
+   "kind": "large",
+   "bypass": "none",
+   "timeouts": 4.629,
+   "mean": 902.712,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.6,
+   "kind": "large",
+   "bypass": "shortest",
+   "timeouts": 6.548,
+   "mean": 939.084,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.6,
+   "kind": "small",
+   "bypass": "load-aware",
+   "timeouts": 5.101,
+   "mean": 237.6,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.6,
+   "kind": "small",
+   "bypass": "none",
+   "timeouts": 4.379,
+   "mean": 221.336,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 8.26,
+   "load": 0.6,
+   "kind": "small",
+   "bypass": "shortest",
+   "timeouts": 7.548,
+   "mean": 355.665,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.3,
+   "kind": "large",
+   "bypass": "load-aware",
+   "timeouts": 0.95,
+   "mean": 315.756,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.3,
+   "kind": "large",
+   "bypass": "none",
+   "timeouts": 0.582,
+   "mean": 290.676,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.3,
+   "kind": "large",
+   "bypass": "shortest",
+   "timeouts": 1.777,
+   "mean": 361.61,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.3,
+   "kind": "small",
+   "bypass": "load-aware",
+   "timeouts": 2.219,
+   "mean": 135.355,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.3,
+   "kind": "small",
+   "bypass": "none",
+   "timeouts": 0.442,
+   "mean": 52.348,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.3,
+   "kind": "small",
+   "bypass": "shortest",
+   "timeouts": 3.056,
+   "mean": 178.751,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.6,
+   "kind": "large",
+   "bypass": "load-aware",
+   "timeouts": 11.418,
+   "mean": 1077.798,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.6,
+   "kind": "large",
+   "bypass": "none",
+   "timeouts": 6.735,
+   "mean": 993.96,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.6,
+   "kind": "large",
+   "bypass": "shortest",
+   "timeouts": 14.999,
+   "mean": 1287.236,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.6,
+   "kind": "small",
+   "bypass": "load-aware",
+   "timeouts": 20.686,
+   "mean": 1155.123,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.6,
+   "kind": "small",
+   "bypass": "none",
+   "timeouts": 4.947,
+   "mean": 323.03,
+   "seeds": 1
+  },
+  {
+   "pattern": "matchings",
+   "active": 1.0,
+   "share": 30.0,
+   "load": 0.6,
+   "kind": "small",
+   "bypass": "shortest",
+   "timeouts": 23.288,
+   "mean": 1341.189,
+   "seeds": 1
+  }
+ ]
+}

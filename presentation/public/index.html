@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shortest-Path Bypass for Small Flows in Spraypoint</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="diagram.css">
+  <link rel="stylesheet" href="charts.css">
+</head>
+<body>
+  <button id="minimap-toggle" aria-controls="minimap" aria-expanded="false" title="Toggle slide minimap (M)">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M4 6h16M4 12h16M4 18h16"/>
+    </svg>
+  </button>
+  <nav id="minimap" aria-label="Slides">
+    <div class="minimap-title">Slides</div>
+    <ol></ol>
+  </nav>
+
+  <div class="reveal">
+    <div class="slides">
+      <!-- Slides live in slides.md: "---" starts a new slide, "--" a vertical sub-slide, "Note:" starts speaker notes -->
+      <section data-markdown="slides.md"
+               data-separator="^\n---\n$"
+               data-separator-vertical="^\n--\n$"
+               data-separator-notes="^Note:"></section>
+    </div>
+  </div>
+
+  <!-- Diagrams, placed on slides by diagram.js; data-id names what fragments can highlight -->
+
+  <!-- A small RNG: 8 routers of degree 3 (ours have 20, the paper's 64), hosts on routers 4 and 1.
+       Routes: a large flow sprayed 4 → 6, then pointed 6 → 0 → 1; a small flow on the direct link
+       4 → 1; a small flow to router 3, whose only shortest path is 4 → 6 → 3; and a large flow whose
+       first hop avoids the busy link, 4 → 2 → 7 → 1. -->
+  <template id="net-rng">
+    <div class="net" data-w="1200" data-h="600">
+      <svg width="1200" height="600">
+        <line class="edge rt" data-id="e e-0-1" x1="830" y1="300" x2="763" y2="463"/>
+        <line class="edge rt" data-id="e e-0-3" x1="830" y1="300" x2="437" y2="463"/>
+        <line class="edge rt" data-id="e e-0-6" x1="830" y1="300" x2="600" y2="70"/>
+        <line class="edge rt" data-id="e e-4-1 e-r4" x1="370" y1="300" x2="763" y2="463"/>
+        <line class="edge rt" data-id="e e-1-7" x1="763" y1="463" x2="763" y2="137"/>
+        <line class="edge rt" data-id="e e-4-2 e-r4" x1="370" y1="300" x2="600" y2="530"/>
+        <line class="edge rt" data-id="e e-2-5" x1="600" y1="530" x2="437" y2="137"/>
+        <line class="edge rt" data-id="e e-2-7" x1="600" y1="530" x2="763" y2="137"/>
+        <line class="edge rt" data-id="e e-3-5" x1="437" y1="463" x2="437" y2="137"/>
+        <line class="edge rt" data-id="e e-3-6" x1="437" y1="463" x2="600" y2="70"/>
+        <line class="edge rt" data-id="e e-4-6 e-r4" x1="370" y1="300" x2="600" y2="70"/>
+        <line class="edge rt" data-id="e e-5-7" x1="437" y1="137" x2="763" y2="137"/>
+        <line class="host ext" data-id="hosts" x1="200" y1="300" x2="338" y2="300"/>
+        <line class="host ext" data-id="hosts" x1="905" y1="515" x2="793" y2="476"/>
+        <path class="route-base lg opt" data-id="path-large" d="M370 300L600 70L830 300L763 463"/>
+        <path class="route-base sm opt" data-id="path-small" d="M370 300L763 463"/>
+        <path class="route-base sm opt" data-id="path-small-2" d="M370 300L600 70L437 463"/>
+        <path class="route-base lg opt" data-id="path-large-alt" d="M370 300L600 530L763 137L763 463"/>
+        <path class="route lg opt" data-id="path-large" d="M370 300L600 70L830 300L763 463"/>
+        <path class="route sm opt" data-id="path-small" d="M370 300L763 463"/>
+        <path class="route sm opt" data-id="path-small-2" d="M370 300L600 70L437 463"/>
+        <path class="route lg opt" data-id="path-large-alt" d="M370 300L600 530L763 137L763 463"/>
+      </svg>
+      <div class="n rt r" data-id="r r0" data-tip="Router 0. Every router has d links to random routers: 3 here, 20 in our network, 64 at the paper's scale." style="left:798px;top:268px">0</div>
+      <div class="n rt r tip-up" data-id="r r1" data-tip="Router 1, the destination's router. It is router 4's neighbor: the two share a direct link." style="left:731px;top:431px">1</div>
+      <div class="n rt r tip-up" data-id="r r2" data-tip="Router 2." style="left:568px;top:498px">2</div>
+      <div class="n rt r tip-up" data-id="r r3" data-tip="Router 3. Two hops from router 4, with a single common neighbor (6), so its only shortest path from 4 is 4 → 6 → 3: k = 1." style="left:405px;top:431px">3</div>
+      <div class="n rt r" data-id="r r4" data-tip="Router 4, the source's router. Its 3 links lead to routers 1, 2 and 6." style="left:338px;top:268px">4</div>
+      <div class="n rt r" data-id="r r5" data-tip="Router 5." style="left:405px;top:105px">5</div>
+      <div class="n rt r" data-id="r r6" data-tip="Router 6." style="left:568px;top:38px">6</div>
+      <div class="n rt r" data-id="r r7" data-tip="Router 7." style="left:731px;top:105px">7</div>
+      <div class="n pill ext" data-id="hosts src" data-tip="The sending host. Our network has 6 hosts per router." style="left:50px;top:280px;width:150px;height:40px">source host</div>
+      <div class="n pill ext tip-up" data-id="hosts dst" data-tip="The receiving host, on router 1." style="left:905px;top:497px;width:150px;height:40px">destination host</div>
+      <div class="w lg opt" data-id="weights" style="left:664px;top:422px">less</div>
+      <div class="w lg opt" data-id="weights" style="left:445px;top:391px">more</div>
+      <div class="w lg opt" data-id="weights" style="left:480px;top:150px">more</div>
+      <div class="badge rt" style="left:20px;top:16px">RNG · a random regular graph of routers</div>
+    </div>
+  </template>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: 'c/t',
+      plugins: [RevealMarkdown, RevealNotes]
+    });
+  </script>
+  <script src="diagram.js"></script>
+  <script src="charts.js"></script>
+  <!-- After diagram.js and charts.js, so thumbnails copy the drawn diagrams and charts -->
+  <script src="minimap.js"></script>
+</body>
+</html>
