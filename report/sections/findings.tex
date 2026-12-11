@@ -143,7 +143,42 @@ Spraypoint, spraying without regard to load, does not.
 \subsection{H3: moving large flows out of the way}
 \label{sec:h3}
 
-\tbd{TODO: H3 results.}
+We evaluate the load-aware bypass at flow level, in the checker, at the paper's scale ($n = 1{,}000$, $d = 64$), on one topology.
+Each router counts the small-flow bytes on each of its links and splits its hosts' large bytes over its first hops so that each link's total evens out, as in Section~4.3; after the first hop, traffic follows Spraypoint's tables with even ECMP splits.
+Under a permutation, worst of 10, we compare three oversubscriptions: the plain bypass with ECMP splits, the load-aware bypass, and the LP, which places all traffic as well as possible (Table~\ref{tab:h3}).
+
+\begin{table}[t]
+\centering
+\begin{tabular}{rrrr}
+\hline
+$S$ & Plain bypass & Load-aware & LP \\
+\hline
+0 & 12.0 & 12.0 & 3.1--3.3 \\
+2\% & 13.0 & 12.3 & 3.1--3.3 \\
+5\% & 14.6 & 14.0 & 3.1--3.3 \\
+10\% & 17.2 & 16.4 & 6.4--6.5 \\
+20\% & 24.2 & 23.0 & 12.8--12.9 \\
+30\% & 33.2 & 32.1 & 19.2--19.4 \\
+\hline
+\end{tabular}
+\caption{Oversubscription with the bypass under a permutation, worst of 10, at the paper's scale on one topology; lower is better. The LP column is the solver's bracket.}
+\label{tab:h3}
+\end{table}
+
+\paragraph{It helps, but little.}
+The load-aware first hop lowers oversubscription by 3--6\% at every $S$ up to 30\% and never raises it, but that recovers only 6--11\% of the gap between the plain bypass and the LP.
+The reason is where a hot link's load comes from.
+On a single-path pair's link, much of the large traffic is other routers' pointing traffic toward the same destination, which joins after the first hop, where the sending router cannot steer it.
+The first hop moves only the router's own sprayed share, about $1 - S$ links' worth, and that is about the gain we see.
+
+\paragraph{Most of the gap is not the bypass's.}
+With no small flows, ECMP splitting already gives 12 against the LP's 3.1--3.3: Spraypoint's even splits leave busy links of their own.
+And above the knee, no placement of large flows helps: the LP itself rises as $Sd$, 6.4 at $S = 10\%$ and 12.8 at 20\%, because a single-path pair's small bytes alone fill its link.
+
+\paragraph{Takeaway.}
+Moving large flows at the first hop does not recover most of the bypass's cost, so H3 does not hold in this form.
+Getting close to the LP would need routers spraying toward a destination to avoid that destination's busy last hops, which takes load information beyond a router's own links.
+And no traffic engineering removes the knee: only limiting how much each single-path pair bypasses does.
 
 \subsection{H4: cost on a switch}
 \label{sec:h4}
