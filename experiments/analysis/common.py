@@ -12,6 +12,9 @@ RESULTS_ROOT = ROOT / "experiments" / "results"
 # Where the notebooks write the report's figures and tables.
 REPORT_FIGURES = ROOT / "report" / "figures"
 REPORT_TABLES = ROOT / "report" / "tables"
+# Where the notebooks write the slides' data (drawn by presentation/public/charts.js) and figures.
+PRESENTATION_DATA = ROOT / "presentation" / "public" / "data"
+PRESENTATION_FIGURES = ROOT / "presentation" / "public" / "figures"
 
 # Matplotlib settings for the report's figures: Times at the two-column page's sizes.
 PAPER_STYLE = {"font.family": "serif", "font.serif": ["Times", "STIXGeneral"], "mathtext.fontset": "stix",
@@ -23,9 +26,10 @@ PAPER_STYLE = {"font.family": "serif", "font.serif": ["Times", "STIXGeneral"], "
 # empty and drains at the end, so they see less load.
 TRIM_FRACTION = 0.1
 
-# The bypass modes analyzed.  The simulator also has --bypass=adjacent, which the report
-# sets aside; load_runs skips such runs.
-MODES = ["none", "shortest"]
+# The bypass modes analyzed: none, the shortest-path bypass, and the load-aware one (04).
+# The simulator also has --bypass=adjacent, which the report sets aside; load_runs skips
+# such runs.
+MODES = ["none", "shortest", "load-aware"]
 SMALL_CLASSES = ["small_adjacent", "small_other"]
 # The timeouts a flow can wait for, as load_flows labels them; "none" if it waited for none.
 TIMEOUTS = ["data", "handshake", "unfinished"]
@@ -262,3 +266,19 @@ def large_flow_change(flows, by):
         pl.col("timeout_pct_bypass").alias("timeouts, bypass"),
         (pl.col("timeout_pct_bypass") - pl.col("timeout_pct")).alias("timeouts Δ (points)"),
     )
+
+
+def write_presentation_data(name, data):
+    """Writes data, plain lists and dicts, to the slides' data/<name>.json."""
+    import json
+
+    PRESENTATION_DATA.mkdir(parents=True, exist_ok=True)
+    path = PRESENTATION_DATA / f"{name}.json"
+    path.write_text(json.dumps(data, indent=1) + "\n")
+    print(f"wrote {path.relative_to(ROOT)}")
+
+
+def records(table, digits=3):
+    """A table's rows as dicts for write_presentation_data, with floats rounded."""
+    return [{k: round(v, digits) if isinstance(v, float) else v for k, v in row.items()}
+            for row in table.iter_rows(named=True)]
