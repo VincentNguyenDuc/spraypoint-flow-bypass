@@ -8,9 +8,25 @@
 \section{Overall experience and learnings}
 \label{sec:learnings}
 
-\textcolor{red}{[To write: what surprised us, in the findings or
-    along the way, and what did or did not pan out against our initial
-expectations.]}
+A few things surprised us, and we made a few mistakes along the way:
+\begin{itemize}
+  \item \emph{We did not check the regime at first.}
+    Our first network had too few links per router for the paper's
+    models to hold, and the models looked optimistic there.
+    We only realized this later and moved every experiment to a
+    network inside the regime.
+  \item \emph{Models, simulation and a real network each have their
+    own blind spots.}
+    An assumption that holds in one can fail in the next: the models
+    see rates but not timing, so they miss the timeouts that ns-3
+    shows, and ns-3 in turn holds the traffic fixed where a real
+    network's would shift.
+  \item \emph{The bypass did not cut the tail.}
+    We expected it to cut small flows' tail, most between neighbors.
+    Instead it saves a few microseconds in the median, but the tail
+    gets worse through timeouts, and neighbors pay the most, not the
+    least, because they have a single shortest path.
+\end{itemize}
 
 % The course asks every deliverable to say how AI was used: prompts and process.
 \section*{Use of AI}
