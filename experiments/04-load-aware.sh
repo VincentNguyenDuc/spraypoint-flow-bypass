@@ -14,8 +14,10 @@
 #   does not cost there;
 # - every S, load and seed of 03.
 #
-# The longest runs (high load, f = 1) start first so that the parallel jobs finish
-# together.
+# The cheapest runs start first, so results come in early: low load first, and at each
+# load the f = 0.2 settings before the permutation.  The permutation at load 0.9 comes
+# last; each of those runs takes about 8 GB, so run few at a time
+# (./REMOTE.sh start --jobs=3 on a 30 GB server).
 #
 # 81 runs.
 PROGRAM_NAME=tcp-bypass
@@ -23,9 +25,9 @@ source "$(dirname "$0")/common.sh"
 
 NETWORK=(--nodes=128 --degree=20 --waypoints=4 --nextHops=2 --hostsPerRouter=6)
 WORKLOAD=(--flows=0 --spanMs=4 --releaseDelayUs=1000)
-SETTINGS=(matchings-1 matchings-0.2 clique-0.2) # <pattern>-<active fraction>
+SETTINGS=(clique-0.2 matchings-0.2 matchings-1) # <pattern>-<active fraction>
 SMALL_BYTES=(1000 10000 47619)
-LOADS=(0.9 0.6 0.3)
+LOADS=(0.3 0.6 0.9)
 SEEDS=(561 562 563)
 
 for load in "${LOADS[@]}"; do
