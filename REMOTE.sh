@@ -4,6 +4,8 @@
 #   ./REMOTE.sh start    send the current commit to the server and start REPRODUCE.sh there
 #   ./REMOTE.sh start --new    the same, but in a new batch of results
 #   ./REMOTE.sh start [--new] <experiment>...  only these experiments/<name>.sh, in order
+#   ./REMOTE.sh start --jobs=N ...  run N simulations at once instead of REMOTE_JOBS, e.g.
+#                        fewer when the runs are large enough to exhaust the server's memory
 #   ./REMOTE.sh status   show whether it is running, and the end of its log
 #   ./REMOTE.sh logs     follow its log; Ctrl-C stops following, not the run
 #   ./REMOTE.sh stop     stop the run; start again later to continue where it stopped
@@ -75,6 +77,13 @@ start() {
     for argument in "$@"; do
         case "$argument" in
             --new) new_batch=1 ;;
+            --jobs=*)
+                REMOTE_JOBS=${argument#--jobs=}
+                if ! [[ $REMOTE_JOBS =~ ^[1-9][0-9]*$ ]]; then
+                    echo "error: --jobs needs a positive number" >&2
+                    exit 1
+                fi
+                ;;
             -*)
                 echo "error: unknown option $argument" >&2
                 exit 1
