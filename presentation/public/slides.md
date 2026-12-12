@@ -158,15 +158,16 @@ Limits: only the first hop is steered; a router sees only its own links; and it 
 
 ---
 
-## First results
+## H3: the timeouts come back
 
 <div class="chart" data-chart="loadAware"></div>
 
-<p class="caption">Takes back most of the bypass's extra timeouts at moderate S. At S = 30%, the small flows congest each other, and moving large flows can't fix that.</p>
+<p class="caption">At S = 8.3%, it takes back all of the bypass's extra timeouts. At S = 30%, small flows congest each other: large flows still gain, small flows barely.</p>
 
 Note:
-(40 s) Preliminary: the full sweep (3 topologies; matchings at f = 1 and 0.2, and clique at f = 0.2 as a control; every S and load) is running.
-It pushes the knee back; it doesn't remove it.
+(45 s) Full sweep: 3 topologies; matchings at f = 1 and 0.2, and clique at f = 0.2 as a control; every S and load.
+At S = 8.3% small flows even finish faster on average than with no bypass. Under sparser matchings (f = 0.2), large flows recover nearly all, small flows about a third. The clique control is unaffected.
+At flow level, with steady rates, the same first-hop steering barely moves oversubscription: the gain is about bursts, not rates. It pushes the knee back; it doesn't remove it.
 
 ---
 
@@ -175,7 +176,7 @@ It pushes the knee back; it doesn't remove it.
 - **Fewer hops is not less waiting:** the bypass saves microseconds and costs milliseconds, through timeouts
 - **The cost follows the paths:** pairs with one shortest path pay, under concentrated traffic
 - **Models see rates, not timing:** the rule held, the threshold didn't
-- **Moving large flows away** takes back much of the cost, while small flows alone fit
+- **Moving large flows away** takes back the timeouts, while small flows alone fit
 - **On a switch:** one more lookup is cheap; the real cost is ECMP table memory
 
 Note:

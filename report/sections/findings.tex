@@ -143,9 +143,61 @@ Spraypoint, spraying without regard to load, does not.
 \subsection{H3: moving large flows out of the way}
 \label{sec:h3}
 
-We evaluate the load-aware bypass at flow level, in the checker, at the paper's scale ($n = 1{,}000$, $d = 64$), on one topology.
-Each router counts the small-flow bytes on each of its links and splits its hosts' large bytes over its first hops so that each link's total evens out, as in Section~4.3; after the first hop, traffic follows Spraypoint's tables with even ECMP splits.
-Under a permutation, worst of 10, we compare three oversubscriptions: the plain bypass with ECMP splits, the load-aware bypass, and the LP, which places all traffic as well as possible (Table~\ref{tab:h3}).
+We test the load-aware bypass (\secref{sec:load-aware}) two ways: in
+ns-3, on our network, where the bypass's cost is timeouts, and at
+flow level, in the checker, at the paper's scale, where it is
+oversubscription.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/load-aware.pdf}
+  \caption{Extra timeouts over no bypass, in percentage points of
+    flows, with the bypass (circles) and the load-aware bypass
+    (diamonds), pooled over 3 topologies; no bypass is the zero line.
+    The clique at $f = 0.2$ is a control, where the bypass costs
+    nothing.
+    $S = 0.9\%$ is left out: the bypass adds almost no timeouts
+    there.}
+  \label{fig:load-aware}
+\end{figure*}
+
+\paragraph{In ns-3, most of the timeouts come back.}
+In Figure~\ref{fig:load-aware}, the closer a diamond sits to the zero
+line, the more of the bypass's cost load awareness takes back.
+Under the permutation at moderate $S$, the diamonds sit on the line,
+for small and large flows alike: the extra timeouts are gone, while
+small flows keep their shorter paths, so on average they finish
+faster than with no bypass at all.
+Large flows recover nearly all of their cost at moderate $S$ in both
+matchings, and part of it even at $S = 30\%$: moving them is what
+load awareness does directly.
+And in the clique the diamonds stay on the line: load awareness costs
+nothing where the bypass costs nothing.
+
+\paragraph{Until small flows crowd each other.}
+Small flows recover only a small part at $S = 30\%$, past the knee for
+single-path pairs on our network: there the small flows alone
+overflow their shortest paths, and moving large flows away cannot
+help, as H3 expects.
+Under matchings at $f = 0.2$, small flows recover only part of their
+cost even at moderate $S$, though large flows recover nearly all of
+theirs; we suspect more of the drops on those links come from the
+small flows' own bursts.
+
+\paragraph{At flow level, it helps, but little.}
+In the checker, each router counts the small-flow bytes on each of
+its links and splits its hosts' large bytes over its first hops so
+that each link's total evens out, as in \secref{sec:load-aware};
+after the first hop, traffic follows Spraypoint's tables with even
+ECMP splits.
+Under a permutation, worst of 10, on one topology, we compare three
+oversubscriptions: the plain bypass with ECMP splits, the load-aware
+bypass, and the LP, which places all traffic as well as possible
+(Table~\ref{tab:h3}).
+The load-aware first hop lowers oversubscription by 3--6\% at every $S$ up to 30\% and never raises it, but that recovers only 6--11\% of the gap between the plain bypass and the LP.
+The reason is where a hot link's load comes from.
+On a single-path pair's link, much of the large traffic is other routers' pointing traffic toward the same destination, which joins after the first hop, where the sending router cannot steer it.
+The first hop moves only the router's own sprayed share, about $1 - S$ links' worth, and that is about the gain we see.
 
 \begin{table}[t]
 \centering
@@ -165,20 +217,25 @@ $S$ & Plain bypass & Load-aware & LP \\
 \label{tab:h3}
 \end{table}
 
-\paragraph{It helps, but little.}
-The load-aware first hop lowers oversubscription by 3--6\% at every $S$ up to 30\% and never raises it, but that recovers only 6--11\% of the gap between the plain bypass and the LP.
-The reason is where a hot link's load comes from.
-On a single-path pair's link, much of the large traffic is other routers' pointing traffic toward the same destination, which joins after the first hop, where the sending router cannot steer it.
-The first hop moves only the router's own sprayed share, about $1 - S$ links' worth, and that is about the gain we see.
-
 \paragraph{Most of the gap is not the bypass's.}
 With no small flows, ECMP splitting already gives 12 against the LP's 3.1--3.3: Spraypoint's even splits leave busy links of their own.
 And above the knee, no placement of large flows helps: the LP itself rises as $Sd$, 6.4 at $S = 10\%$ and 12.8 at 20\%, because a single-path pair's small bytes alone fill its link.
 
 \paragraph{Takeaway.}
-Moving large flows at the first hop does not recover most of the bypass's cost, so H3 does not hold in this form.
-Getting close to the LP would need routers spraying toward a destination to avoid that destination's busy last hops, which takes load information beyond a router's own links.
-And no traffic engineering removes the knee: only limiting how much each single-path pair bypasses does.
+The two halves agree once timing is counted.
+With steady rates, the first hop moves too little of a hot link's
+load to matter; but what overflows a queue is a burst, and moving
+large flows' bursts off the bypass's links leaves room for the small
+flows' own.
+So H3 holds where the bypass's cost is timing: below the knee, under
+the permutation, load awareness takes back nearly all the timeouts,
+and under sparser matchings most of the large flows'.
+It does not hold for rates: above the knee, the small flows alone
+overload their paths, and no placement of large flows removes that;
+only limiting how much each single-path pair bypasses does.
+Getting closer to the LP would need routers spraying toward a
+destination to avoid that destination's busy last hops, which takes
+load information beyond a router's own links.
 
 \subsection{H4: cost on a switch}
 \label{sec:h4}

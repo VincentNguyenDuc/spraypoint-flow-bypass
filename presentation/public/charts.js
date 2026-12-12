@@ -93,9 +93,11 @@
   }
 
   // The load-aware bypass against the other two, timeouts of small and large flows.
-  function loadAware({ batch, rows }) {
+  function loadAware({ rows: all }) {
     const modes = ['none', 'shortest', 'load-aware'];
-    const seeds = Math.max(...rows.map(r => r.seeds));
+    // The permutation (matchings at f = 1), at the S and loads where the bypass costs.
+    const rows = all.filter(r => r.pattern === 'matchings' && r.active === 1 && r.share > 1 && r.load > 0.3);
+    const seeds = Math.min(...rows.map(r => r.seeds));
     const settings = [...new Set(rows.map(r => `${r.share}|${r.load}`))];
     const panel = kind => settings.map(key => {
       const [share, load] = key.split('|').map(Number);
@@ -108,7 +110,7 @@
     return legend(modes) + '<div class="chart-row even">' +
       `<div>${title('Small flows that waited for a timeout', '%')}${groupedBars(panel('small'), modes, '%', 1)}</div>` +
       `<div>${title('Large flows that waited for a timeout', '%')}${groupedBars(panel('large'), modes, '%', 1)}</div>` +
-      `</div><p class="source">Permutation; ${seeds === 1 ? 'one topology' : `${seeds} topologies`} so far (batch ${batch}).</p>`;
+      `</div><p class="source">Permutation; ${seeds === 1 ? 'one topology' : `${seeds} topologies`}. At load 0.3, timeouts are rare.</p>`;
   }
 
   const CHARTS = { kept: ['model', kept], gainCost: ['ns3', gainCost], verdicts: ['ns3', verdicts], loadAware: ['load-aware', loadAware] };
