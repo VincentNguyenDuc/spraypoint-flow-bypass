@@ -9,7 +9,7 @@ CSE 561 · Autumn 2026
 Vincent Nguyen, Yusong Yan, Cheng Peng
 
 Note:
-Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; they add up to about 7 minutes, leaving a minute of slack.
+Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; they add up to about 7 and three-quarter minutes, leaving 15 seconds of slack.
 (10 s) One sentence: we tried giving small flows a shortcut through RNG, and found out what the shortcut costs.
 
 ---
@@ -168,6 +168,22 @@ Note:
 (45 s) Full sweep: 3 topologies; matchings at f = 1 and 0.2, and clique at f = 0.2 as a control; every S and load.
 At S = 8.3% small flows even finish faster on average than with no bypass. Under sparser matchings (f = 0.2), large flows recover nearly all, small flows about a third. The clique control is unaffected.
 At flow level, with steady rates, the same first-hop steering barely moves oversubscription: the gain is about bursts, not rates. It pushes the knee back; it doesn't remove it.
+
+---
+
+## A policy for bypassing
+
+<p class="lead">Bypass by <b>pair</b>, not by flow alone</p>
+
+- **Several shortest paths (<i>k</i> ≥ 2): bypass freely.** They barely notice the cost at any S we tested
+- **One shortest path: bypass only up to a budget.** Every neighbor and about 6% of 2-hop pairs. The model says about <i>k</i> / (<i>d</i> Σ<sub><i>i</i></sub> μ<sub><i>i</i></sub>) of their bytes, about 5% at the paper's scale; bursts put it lower still
+- **Always move large flows out of the way.** Free where the bypass is free, and it takes back most of the timeouts below the knee
+- **Bypass less when few routers each send to one partner.** Spraypoint's sprayed paths find idle capacity that the bypass's <i>k</i> paths can't
+
+Note:
+(35 s) This pulls the results together into one rule per case.
+The budget is the model's knee for a pair with one shortest path; the simulations show the queue overflows before the link is full on average, so the real budget sits below it.
+The last case is matchings at small f: there the bypass costs even with few small bytes, because Spraypoint itself does better.
 
 ---
 
