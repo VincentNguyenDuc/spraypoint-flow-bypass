@@ -205,37 +205,3 @@ Note:
 # Questions?
 
 Vincent Nguyen, Yusong Yan, Cheng Peng
-
-Note:
-Backup slides follow, for questions: the whole distribution, cost on a switch, and the model against the simulation.
-
----
-
-<!-- .slide: class="compact" -->
-
-## Backup: the whole distribution
-
-<div class="figure-card"><img src="figures/fct-cdf.svg" alt="CDFs of completion times with and without the bypass, for clique and matchings"></div>
-
-<p class="caption">Solid: with the bypass; dashed: without. Curves level off at the share that waited for no timeout; the steps at 1 and 10 ms are timeouts.</p>
-
----
-
-## Backup: cost on a switch
-
-- **Lookup:** a DSCP match picks the bypass table in the same pipeline pass: nanoseconds, against queues of microseconds
-- **Table memory:** an ECMP group per destination, nearly twice Spraypoint's groups; whether that fits depends on the chip
-- **Marking:** the host must know a flow is small before sending it
-  - RPC libraries know a message's size, but multiplex calls of every size over one connection
-  - streaming calls have no size up front, and a small request can return a large response
-
----
-
-## Backup: the model against the simulation
-
-- **The rule holds:** the cost follows the pairs with one shortest path
-- **The threshold doesn't:** the bypass costs well below the model's knee
-- The model is the best case:
-  - steady rates, where real flows arrive in **bursts**: timing, not hashing
-  - its LP moves sprayed traffic **out of the bypass's way**; Spraypoint does not
-- Tuning S offline won't do: the safe value moves with the traffic
