@@ -1,5 +1,5 @@
 // Result charts, drawn into <div class="chart" data-chart="NAME"> from data/*.json, which
-// the analysis notebooks write (experiments/analysis: 01-model, 02-ns3, 03-load-aware).
+// the analysis notebooks write (experiments/analysis: 01-model, 02-ns3).
 (function () {
   // Colors checked with the dataviz palette validator on the slide surface (#131d33).
   const MODE = { none: '#b8893a', shortest: '#4f8cff', 'load-aware': '#2fb5a3' };

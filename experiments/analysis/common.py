@@ -14,7 +14,6 @@ REPORT_FIGURES = ROOT / "report" / "figures"
 REPORT_TABLES = ROOT / "report" / "tables"
 # Where the notebooks write the slides' data (drawn by presentation/public/charts.js) and figures.
 PRESENTATION_DATA = ROOT / "presentation" / "public" / "data"
-PRESENTATION_FIGURES = ROOT / "presentation" / "public" / "figures"
 
 # Matplotlib settings for the report's figures: Times at the two-column page's sizes.
 PAPER_STYLE = {"font.family": "serif", "font.serif": ["Times", "STIXGeneral"], "mathtext.fontset": "stix",
@@ -282,3 +281,139 @@ def records(table, digits=3):
     """A table's rows as dicts for write_presentation_data, with floats rounded."""
     return [{k: round(v, digits) if isinstance(v, float) else v for k, v in row.items()}
             for row in table.iter_rows(named=True)]
+
+
+# A router pair's kind: its hops, and for 2-hop pairs k, its edge-disjoint shortest paths.
+PAIR_KINDS = ["1 hop", "2 hops, k = 1", "2 hops, k = 2", "2 hops, k ≥ 3", "3 hops"]
+PAIR = ["seed", "source_router", "destination_router"]
+
+
+def pair_kinds(runs):
+    """Every ordered router pair's kind (PAIR_KINDS) on each topology among runs, from a run's
+    links.csv: the topology depends only on the seed.  A 2-hop pair's shortest paths go one
+    through each common neighbor, so they are edge-disjoint and k is that count."""
+    import numpy as np
+
+    frames = []
+    for run in {run.seed: run for run in runs}.values():
+        links = pl.read_csv(run.path / "links.csv").filter(pl.col("port_kind") == "fabric")
+        n = int(run.options["nodes"])
+        adjacent = np.zeros((n, n), dtype=np.int64)
+        adjacent[links["from"].to_numpy(), links["to"].to_numpy()] = 1
+        common_neighbors = adjacent @ adjacent
+        source, destination = np.nonzero(~np.eye(n, dtype=bool))
+        neighbors = adjacent[source, destination] == 1
+        k = common_neighbors[source, destination]
+        kind = np.select([neighbors, k == 0, k == 1, k == 2], PAIR_KINDS[:1] + PAIR_KINDS[4:] + PAIR_KINDS[1:3],
+                         default=PAIR_KINDS[3])
+        frames.append(pl.DataFrame({"seed": run.seed, "source_router": source, "destination_router": destination,
+                                    "pair": kind}).with_columns(pl.col("pair").cast(pl.Enum(PAIR_KINDS))))
+    return pl.concat(frames).with_columns(pl.col("seed").cast(pl.Int64),
+                                          pl.col("source_router", "destination_router").cast(pl.Int64))
+
+
+def pair_heatmap(axis, table, value, rows, columns, title, limit, better="low"):
+    """A heatmap of value with one row per (setting, pair kind) and one column per (S, load),
+    on a diverging scale: blue where the bypass does better than no bypass, orange where worse.
+    rows and columns are lists of (label, filter expression); better says which sign is good,
+    and the title says so."""
+    import numpy as np
+    from matplotlib.colors import LinearSegmentedColormap, SymLogNorm
+
+    grid = np.full((len(rows), len(columns)), np.nan)
+    for r, (_, row) in enumerate(rows):
+        for c, (_, column) in enumerate(columns):
+            cell = table.filter(row & column)[value]
+            if cell.len():
+                grid[r, c] = cell[0]
+    good, bad = "#2a6fdb", "#e8743b"  # validated on white
+    cmap = LinearSegmentedColormap.from_list("gain-loss", [good, "white", bad] if better == "low" else [bad, "white", good])
+    cmap.set_bad("#eeeeee")
+    image = axis.imshow(grid, cmap=cmap, norm=SymLogNorm(linthresh=1, vmin=-limit, vmax=limit), aspect="auto")
+    for (r, c), v in np.ndenumerate(grid):
+        if not np.isnan(v):
+            axis.text(c, r, f"{v:.0f}" if abs(v) >= 9.5 else f"{v:.1f}", ha="center", va="center", fontsize=6.5)
+    axis.set_xticks(range(len(columns)), [label for label, _ in columns], fontsize=7, rotation=90)
+    axis.set_yticks(range(len(rows)), [label for label, _ in rows], fontsize=7)
+    axis.set_title(f"{title}\n{'lower' if better == 'low' else 'higher'} is better (blue)", fontsize=9)
+    axis.grid(False)
+    return image
+
+
+# The pair heatmaps' shared layout: gain on the left, cost on the right, one row per bypass mode.
+MODE_LABELS = {"shortest": "bypass", "load-aware": "load-aware bypass"}
+COST_LIMIT = 70  # points
+GAIN_LIMITS = {"small": 100, "large": 1000}  # µs; large flows take hundreds of µs, so their median moves further
+
+
+def setting_label(pattern, active):
+    """A traffic setting as every notebook figure names it, e.g. "matchings, f = 0.2"."""
+    return f"{pattern}, f = {active:g}"
+
+
+def pair_sweep(flows, kinds, modes):
+    """Per flow size (small, large), setting, S (%), load and pair kind, against no bypass:
+    gain_<mode>, how much the median FCT of flows that waited for no timeout falls (µs), and
+    extra_<mode>, the extra share of flows that waited for a timeout (points).
+    kinds is pair_kinds' table for the flows' topologies."""
+    timed_out = pl.col("timeout").is_in(TIMEOUTS)
+    index = ["size", "pattern", "active", "share", "load", "pair"]
+    sweep = (flows
+             .with_columns(pl.when(pl.col("class") == "large").then(pl.lit("large")).otherwise(pl.lit("small")).alias("size"),
+                           (100 * pl.col("share")).round(1).alias("share"), pl.col("seed").cast(pl.Int64),
+                           pl.col("source_router", "destination_router").cast(pl.Int64))
+             .join(kinds, on=PAIR)
+             .group_by(*index, "bypass")
+             .agg(clean_median=pl.col("fct_us").filter(~timed_out).median(), timeouts=100 * timed_out.mean())
+             .pivot(on="bypass", index=index, values=["clean_median", "timeouts"]))
+    return sweep.with_columns(
+        *[(pl.col("clean_median_none") - pl.col(f"clean_median_{mode}")).alias(f"gain_{mode}") for mode in modes],
+        *[(pl.col(f"timeouts_{mode}") - pl.col("timeouts_none")).alias(f"extra_{mode}") for mode in modes])
+
+
+PATTERNS = ["clique", "hubs", "matchings"]  # from spread to concentrated traffic
+
+
+def pair_figure(sweep, size, settings, modes):
+    """pair_sweep's gain (left) and cost (right) for one flow size, one row of heatmaps per mode,
+    laid out like a groupby, each level increasing: rows grouped by pair kind (1 hop to 3 hops),
+    one row per setting (smaller f first, then clique, hubs, matchings); columns grouped by load,
+    one column per S."""
+    import matplotlib.pyplot as plt
+
+    table = sweep.filter(pl.col("size") == size)
+    settings = sorted(settings, key=lambda setting: (setting[1], PATTERNS.index(setting[0])))
+    shares, loads = sorted(table["share"].unique()), sorted(table["load"].unique())
+    rows = [(setting_label(pattern, active),
+             (pl.col("pattern") == pattern) & (pl.col("active") == active) & (pl.col("pair") == kind))
+            for kind in PAIR_KINDS for pattern, active in settings]
+    columns = [(f"S = {share:g}%", (pl.col("share") == share) & (pl.col("load") == load))
+               for load in loads for share in shares]
+    fig, axes = plt.subplots(len(modes), 2, figsize=(12, len(modes) * (2.5 + 0.28 * len(rows))),
+                             sharey=True, squeeze=False, layout="constrained")
+    metrics = [("gain", "Gain: median cut, no-timeout flows (µs)", GAIN_LIMITS[size], "high"),
+               ("extra", "Cost: extra timeouts (points)", COST_LIMIT, "low")]
+    for c, (prefix, name, limit, better) in enumerate(metrics):
+        for r, mode in enumerate(modes):
+            axis = axes[r][c]
+            image = pair_heatmap(axis, table, f"{prefix}_{mode}", rows, columns, f"{name}, {MODE_LABELS[mode]}",
+                                 limit, better)
+            axis.set_title(axis.get_title(), fontsize=9, pad=16)
+            # Group labels: the pair kind left of its rows (left column only, the rows are shared),
+            # the load above its columns.
+            for g, kind in enumerate(PAIR_KINDS):
+                if c == 0:
+                    axis.annotate(kind, xy=(0, g * len(settings) + (len(settings) - 1) / 2),
+                                  xycoords=axis.get_yaxis_transform(), xytext=(-90, 0), textcoords="offset points",
+                                  ha="right", va="center", fontsize=8, fontweight="bold")
+                if g:
+                    axis.axhline(g * len(settings) - 0.5, color="black", lw=0.8)
+            for g, load in enumerate(loads):
+                axis.annotate(f"load {load:g}", xy=(g * len(shares) + (len(shares) - 1) / 2, 1),
+                              xycoords=axis.get_xaxis_transform(), xytext=(0, 3), textcoords="offset points",
+                              ha="center", va="bottom", fontsize=8, fontweight="bold")
+                if g:
+                    axis.axvline(g * len(shares) - 0.5, color="black", lw=0.8)
+        fig.colorbar(image, ax=axes[:, c], shrink=0.5, pad=0.02)
+    fig.suptitle(f"{size.capitalize()} flows", fontsize=12, fontweight="bold")
+    return fig
