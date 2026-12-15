@@ -85,15 +85,18 @@
   <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
   <script>
     Reveal.initialize({
       hash: true,
       slideNumber: 'c/t',
-      plugins: [RevealMarkdown, RevealNotes]
+      katex: { trust: context => context.command === '\\htmlClass' },
+      plugins: [RevealMarkdown, RevealNotes, RevealMath.KaTeX]
     });
   </script>
   <script src="diagram.js"></script>
   <script src="charts.js"></script>
+  <script src="formula.js"></script>
   <!-- After diagram.js and charts.js, so thumbnails copy the drawn diagrams and charts -->
   <script src="minimap.js"></script>
 </body>

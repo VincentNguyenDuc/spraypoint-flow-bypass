@@ -5,7 +5,7 @@
   const MODE = { none: '#b8893a', shortest: '#4f8cff', 'load-aware': '#2fb5a3' };
   const MODE_LABEL = { none: 'No bypass', shortest: 'Bypass', 'load-aware': 'Load-aware bypass' };
   const NETWORK = { 128: '#b8893a', 1000: '#a47ff0' };
-  const NETWORK_LABEL = { 128: 'Ours, n = 128', 1000: "Paper's scale, n = 1,000" };
+  const NETWORK_LABEL = { 128: 'n = 128, d = 20', 1000: 'n = 1,000, d = 64' };
   const GAIN = '#4f8cff';
   const LOSS = '#e8743b';
 

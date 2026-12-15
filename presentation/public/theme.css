@@ -445,6 +445,40 @@
   bottom: 16px;
 }
 
+/* Centered KaTeX equation: <div class="formula">\[ ... \]</div>, labeled by formula.js */
+.reveal .formula {
+  position: relative;
+  margin: 3.2em 0 2.6em;
+  font-size: 1.1em;
+  text-align: center;
+  color: var(--ok);
+}
+
+.reveal .formula .anno {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 0.45em;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text);
+}
+
+.reveal .formula svg.anno-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--muted);
+}
+
+.reveal .formula svg.anno-lines line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
 .reveal p.lead {
   font-size: 0.8em;
 }

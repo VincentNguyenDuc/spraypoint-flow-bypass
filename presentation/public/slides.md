@@ -9,7 +9,7 @@ CSE 561 · Autumn 2026
 Vincent Nguyen, Yusong Yan, Cheng Peng
 
 Note:
-Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; they add up to about 7 and three-quarter minutes, leaving 15 seconds of slack.
+Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; they add up to about 7 and a half minutes, leaving 25 seconds of slack.
 (10 s) One sentence: we tried giving small flows a shortcut through RNG, and found out what the shortcut costs.
 
 ---
@@ -83,6 +83,27 @@ Traffic: the paper's patterns (clique, hubs, matchings) on an active share f of 
 
 ---
 
+## The model: do small bytes fit?
+
+<div class="formula">
+\[
+  \text{oversubscription} \;=\; \max\!\left( \frac{1}{\sum_i \htmlClass{v-mu}{\mu_i}}\,,\;\; \frac{\htmlClass{v-S}{S}\,\htmlClass{v-d}{d}}{\htmlClass{v-k}{k}} \right)
+\]
+<span class="anno" data-for="v-mu" data-dx="-200" data-dy="100"><i>μ<sub>i</sub> d</i>: a pair's worst-case rate on <i>i</i>-hop paths</span>
+<span class="anno" data-for="v-S" data-dx="-170" data-dy="-100"><i>S</i>: small flows' share of bytes</span>
+<span class="anno" data-for="v-d" data-dx="40" data-dy="-100"><i>d</i>: links per router</span>
+<span class="anno" data-for="v-k" data-dx="70" data-dy="100"><i>k</i>: a pair's disjoint shortest paths</span>
+</div>
+
+Note:
+(40 s) First term, Spraypoint alone: each pair spreads over about d disjoint paths (the paper's §7). Second term, the bypass: a pair's small bytes, a share S of its traffic, squeeze into its k shortest paths. Free while the first term wins: the bypass only takes capacity the rest of the traffic can route around. Pairs with k = 1 set the knee: every neighbor, and 2-hop pairs with one common neighbor.
+Oversubscription r: every router can send 1/r of its full rate at once without overloading a link; lower is better. μ_i d is what a pair can send on i-hop paths in the worst case, a permutation (the paper's Appendices E–G).
+A pair sending x links' worth is free while S x ≤ k; past that it is capped at k / S.
+k for a 2-hop pair is its number of common neighbors, roughly Poisson with mean d²/n, so a few have just one.
+The model assumes two single-path pairs rarely share a link, which needs d²/n well above 1.
+
+---
+
 ## The model predicts a knee
 
 <div class="chart" data-chart="kept"></div>
@@ -91,7 +112,6 @@ Traffic: the paper's patterns (clique, hubs, matchings) on an active share f of 
 
 Note:
 (45 s) Throughput kept: the worst-case throughput with the bypass over that without it.
-The pairs that set the cost have a single shortest path: every neighboring pair, and 2-hop pairs with one common neighbor.
 The model matches the checker. The paper's scale is harsher: each pair carries more bytes, while its shortest paths barely grow in number.
 
 ---
@@ -123,19 +143,6 @@ Large flows pay later and less (backup slide: the whole distribution).
 
 Note:
 (40 s) Pairs with many shortest paths barely notice. The hotspot is not the direct link as such, but any pair's only shortest path.
-
----
-
-## The traffic pattern decides
-
-<div class="chart" data-chart="verdicts"></div>
-
-<p class="caption">Change in small flows' mean completion time with the bypass, every setting. Hover a cell for large flows.</p>
-
-Note:
-(50 s) Spread traffic (clique, hubs) never loses: each pair's small bytes fit in its shortest paths.
-Matchings loses, even at f = 0.2 with few small bytes, not because the bypass does worse but because Spraypoint does better: its sprayed paths find room among the idle routers. The paper sees the same against fat trees (§9.3).
-Why the model missed it: it assumes steady rates, not bursts, and its LP moves sprayed traffic out of the bypass's way, which Spraypoint doesn't. And tuning S offline won't fix it: the safe value moves with the traffic.
 
 ---
 
