@@ -9,8 +9,8 @@ CSE 561 · Autumn 2026
 Vincent Nguyen, Yusong Yan, Cheng Peng
 
 Note:
-Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; they add up to about 7 and a half minutes, leaving 25 seconds of slack.
-(10 s) One sentence: we tried giving small flows a shortcut through RNG, and found out what the shortcut costs.
+Small flows bypassing on RNG.
+- So, we want to try to give small flows a shortcut, by separating, small flows follow shortest path routing, large flows follow spraypoint.
 
 ---
 
@@ -29,6 +29,7 @@ Talk budget: 8 minutes, then 4 for questions. Times per slide are in the notes; 
 </ol>
 
 Note:
+- We have all read the RNG paper, and we know about spraypoint, however, which help increasing fan-in and fan-out. However, it also increases the number hops a flow may need to take, meaning an increase in latency. This increase is quite small, in the order of 10,20 microsecond. Which does not really matter that much for a large flow. However, for small flows, this may result in an increase of 20,30% in flow completion time.
 (60 s) Small flows (RPCs, lookups) care about the tail of their completion time, and every hop is another queue and another place to be dropped. Spraypoint takes 3–4 hops even between neighbors; a shortest path is about 2.
 Mechanism: the host marks a small flow's packets and its ACKs with a DSCP code point; routers forward marked packets over their shortest-path next hops (ECMP). Large flows keep Spraypoint. No new links.
 
