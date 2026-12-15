@@ -353,35 +353,38 @@ def setting_label(pattern, active):
 
 def pair_sweep(flows, kinds, modes):
     """Per flow size (small, large), setting, S (%), load and pair kind, against no bypass:
-    gain_<mode>, how much the median FCT of flows that waited for no timeout falls (µs), and
-    extra_<mode>, the extra share of flows that waited for a timeout (points).
+    gain_<mode>, how much the median FCT of flows that waited for no timeout falls (µs),
+    extra_<mode>, the extra share of flows that waited for a timeout (points),
+    net_<mode>, how much the mean FCT falls (µs), the gain net of the timeouts' cost, and
+    worse_<mode>, whether the mean FCT is worse on every topology (seed).
     kinds is pair_kinds' table for the flows' topologies."""
     timed_out = pl.col("timeout").is_in(TIMEOUTS)
     index = ["size", "pattern", "active", "share", "load", "pair"]
-    sweep = (flows
+    flows = (flows
              .with_columns(pl.when(pl.col("class") == "large").then(pl.lit("large")).otherwise(pl.lit("small")).alias("size"),
                            (100 * pl.col("share")).round(1).alias("share"), pl.col("seed").cast(pl.Int64),
                            pl.col("source_router", "destination_router").cast(pl.Int64))
-             .join(kinds, on=PAIR)
-             .group_by(*index, "bypass")
-             .agg(clean_median=pl.col("fct_us").filter(~timed_out).median(), timeouts=100 * timed_out.mean())
-             .pivot(on="bypass", index=index, values=["clean_median", "timeouts"]))
-    return sweep.with_columns(
+             .join(kinds, on=PAIR))
+    sweep = (flows.group_by(*index, "bypass")
+             .agg(clean_median=pl.col("fct_us").filter(~timed_out).median(), timeouts=100 * timed_out.mean(),
+                  mean=pl.col("fct_us").mean())
+             .pivot(on="bypass", index=index, values=["clean_median", "timeouts", "mean"]))
+    worse = (flows.group_by(*index, "seed", "bypass").agg(mean=pl.col("fct_us").mean())
+             .pivot(on="bypass", index=[*index, "seed"], values="mean")
+             .group_by(index).agg(*[(pl.col(mode) > pl.col("none")).all().alias(f"worse_{mode}") for mode in modes]))
+    return sweep.join(worse, on=index).with_columns(
         *[(pl.col("clean_median_none") - pl.col(f"clean_median_{mode}")).alias(f"gain_{mode}") for mode in modes],
-        *[(pl.col(f"timeouts_{mode}") - pl.col("timeouts_none")).alias(f"extra_{mode}") for mode in modes])
+        *[(pl.col(f"timeouts_{mode}") - pl.col("timeouts_none")).alias(f"extra_{mode}") for mode in modes],
+        *[(pl.col("mean_none") - pl.col(f"mean_{mode}")).alias(f"net_{mode}") for mode in modes])
 
 
 PATTERNS = ["clique", "hubs", "matchings"]  # from spread to concentrated traffic
 
 
-def pair_figure(sweep, size, settings, modes):
-    """pair_sweep's gain (left) and cost (right) for one flow size, one row of heatmaps per mode,
-    laid out like a groupby, each level increasing: rows grouped by pair kind (1 hop to 3 hops),
-    one row per setting (smaller f first, then clique, hubs, matchings); columns grouped by load,
-    one column per S."""
-    import matplotlib.pyplot as plt
-
-    table = sweep.filter(pl.col("size") == size)
+def pair_layout(settings, table):
+    """The pair figures' groupby layout, each level increasing: rows grouped by pair kind (1 hop to
+    3 hops), one row per setting (smaller f first, then clique, hubs, matchings); columns grouped by
+    load, one column per S. Returns the settings in that order, shares, loads, rows and columns."""
     settings = sorted(settings, key=lambda setting: (setting[1], PATTERNS.index(setting[0])))
     shares, loads = sorted(table["share"].unique()), sorted(table["load"].unique())
     rows = [(setting_label(pattern, active),
@@ -389,6 +392,34 @@ def pair_figure(sweep, size, settings, modes):
             for kind in PAIR_KINDS for pattern, active in settings]
     columns = [(f"S = {share:g}%", (pl.col("share") == share) & (pl.col("load") == load))
                for load in loads for share in shares]
+    return settings, shares, loads, rows, columns
+
+
+def pair_groups(axis, settings, shares, loads, kinds=True):
+    """Group labels and separators for pair_layout: the pair kind left of its rows (if kinds; the
+    left column only when rows are shared), the load above its columns."""
+    for g, kind in enumerate(PAIR_KINDS):
+        if kinds:
+            axis.annotate(kind, xy=(0, g * len(settings) + (len(settings) - 1) / 2),
+                          xycoords=axis.get_yaxis_transform(), xytext=(-90, 0), textcoords="offset points",
+                          ha="right", va="center", fontsize=8, fontweight="bold")
+        if g:
+            axis.axhline(g * len(settings) - 0.5, color="black", lw=0.8)
+    for g, load in enumerate(loads):
+        axis.annotate(f"load {load:g}", xy=(g * len(shares) + (len(shares) - 1) / 2, 1),
+                      xycoords=axis.get_xaxis_transform(), xytext=(0, 3), textcoords="offset points",
+                      ha="center", va="bottom", fontsize=8, fontweight="bold")
+        if g:
+            axis.axvline(g * len(shares) - 0.5, color="black", lw=0.8)
+
+
+def pair_figure(sweep, size, settings, modes):
+    """pair_sweep's gain (left) and cost (right) for one flow size, one row of heatmaps per mode,
+    in pair_layout's groupby layout."""
+    import matplotlib.pyplot as plt
+
+    table = sweep.filter(pl.col("size") == size)
+    settings, shares, loads, rows, columns = pair_layout(settings, table)
     fig, axes = plt.subplots(len(modes), 2, figsize=(12, len(modes) * (2.5 + 0.28 * len(rows))),
                              sharey=True, squeeze=False, layout="constrained")
     metrics = [("gain", "Gain: median cut, no-timeout flows (µs)", GAIN_LIMITS[size], "high"),
@@ -399,21 +430,59 @@ def pair_figure(sweep, size, settings, modes):
             image = pair_heatmap(axis, table, f"{prefix}_{mode}", rows, columns, f"{name}, {MODE_LABELS[mode]}",
                                  limit, better)
             axis.set_title(axis.get_title(), fontsize=9, pad=16)
-            # Group labels: the pair kind left of its rows (left column only, the rows are shared),
-            # the load above its columns.
-            for g, kind in enumerate(PAIR_KINDS):
-                if c == 0:
-                    axis.annotate(kind, xy=(0, g * len(settings) + (len(settings) - 1) / 2),
-                                  xycoords=axis.get_yaxis_transform(), xytext=(-90, 0), textcoords="offset points",
-                                  ha="right", va="center", fontsize=8, fontweight="bold")
-                if g:
-                    axis.axhline(g * len(settings) - 0.5, color="black", lw=0.8)
-            for g, load in enumerate(loads):
-                axis.annotate(f"load {load:g}", xy=(g * len(shares) + (len(shares) - 1) / 2, 1),
-                              xycoords=axis.get_xaxis_transform(), xytext=(0, 3), textcoords="offset points",
-                              ha="center", va="bottom", fontsize=8, fontweight="bold")
-                if g:
-                    axis.axvline(g * len(shares) - 0.5, color="black", lw=0.8)
+            pair_groups(axis, settings, shares, loads, kinds=c == 0)
         fig.colorbar(image, ax=axes[:, c], shrink=0.5, pad=0.02)
     fig.suptitle(f"{size.capitalize()} flows", fontsize=12, fontweight="bold")
+    return fig
+
+
+# Where each policy is free: its mean FCT is not worse on every topology, the rule of the slides'
+# verdicts, so noise alone rarely makes a policy look costly. Blue and teal are the
+# bypass's and the load-aware bypass's colors in the report; each verdict also carries a mark.
+FREE_VERDICTS = [("bypass is free", "#2a6fdb", "B"),
+                 ("only the load-aware bypass is free", "#1a9a7a", "LA"),
+                 ("neither is free", "#e8743b", ""),
+                 ("the bypass is not free; load-aware not run", "#f6c9b0", "–")]
+
+
+def free_figure(sweep, settings):
+    """For every setting and pair kind, small and large flows side by side: which policy is free,
+    from pair_sweep's worse_shortest and, where 04 ran, worse_load-aware (null elsewhere)."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+
+    verdict = (pl.when(~pl.col("worse_shortest")).then(0)
+               .when(pl.col("worse_load-aware").is_null()).then(3)
+               .when(~pl.col("worse_load-aware")).then(1)
+               .otherwise(2))
+    table = sweep.with_columns(verdict=verdict)
+    settings, shares, loads, rows, columns = pair_layout(settings, table)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 2.5 + 0.28 * len(rows)), sharey=True, layout="constrained")
+    cmap = ListedColormap([color for _, color, _ in FREE_VERDICTS])
+    cmap.set_bad("#eeeeee")
+    for axis, size in zip(axes, ["small", "large"]):
+        sized = table.filter(pl.col("size") == size)
+        grid = np.full((len(rows), len(columns)), np.nan)
+        for r, (_, row) in enumerate(rows):
+            for c, (_, column) in enumerate(columns):
+                cell = sized.filter(row & column)["verdict"]
+                if cell.len():
+                    grid[r, c] = cell[0]
+        axis.imshow(grid, cmap=cmap, vmin=-0.5, vmax=len(FREE_VERDICTS) - 0.5, aspect="auto")
+        for (r, c), v in np.ndenumerate(grid):
+            if not np.isnan(v):
+                axis.text(c, r, FREE_VERDICTS[int(v)][2], ha="center", va="center", fontsize=7,
+                          color="white" if v < 2 else "black")
+        axis.set_xticks(range(len(columns)), [label for label, _ in columns], fontsize=7, rotation=90)
+        axis.set_yticks(range(len(rows)), [label for label, _ in rows], fontsize=7)
+        axis.grid(False)
+        axis.set_title(f"{size.capitalize()} flows", fontsize=10, fontweight="bold", pad=16)
+        pair_groups(axis, settings, shares, loads, kinds=axis is axes[0])
+    fig.legend(handles=[Patch(color=color, label=f"{mark}  {label}" if mark else label)
+                        for label, color, mark in FREE_VERDICTS] + [Patch(color="#eeeeee", label="no such pairs")],
+               loc="outside lower center", ncol=3, frameon=False, fontsize=8)
+    fig.suptitle("Where each policy is free: mean FCT not worse than with no bypass on every topology",
+                 fontsize=12, fontweight="bold")
     return fig
