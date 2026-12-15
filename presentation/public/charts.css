@@ -353,3 +353,15 @@
   width: 100%;
   margin: 0;
 }
+
+/* A figure about as tall as it is wide, such as the backup heatmaps: as tall as the slide allows,
+   with a narrow card; alt-click (ctrl-click on Linux) zooms in on a part of it */
+.reveal .figure-card.tall {
+  width: fit-content;
+  padding: 6px 8px;
+}
+
+.reveal .figure-card.tall img {
+  width: auto;
+  height: 560px;
+}

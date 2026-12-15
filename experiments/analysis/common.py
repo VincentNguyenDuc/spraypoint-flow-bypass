@@ -14,6 +14,7 @@ REPORT_FIGURES = ROOT / "report" / "figures"
 REPORT_TABLES = ROOT / "report" / "tables"
 # Where the notebooks write the slides' data (drawn by presentation/public/charts.js) and figures.
 PRESENTATION_DATA = ROOT / "presentation" / "public" / "data"
+PRESENTATION_FIGURES = ROOT / "presentation" / "public" / "figures"
 
 # Matplotlib settings for the report's figures: Times at the two-column page's sizes.
 PAPER_STYLE = {"font.family": "serif", "font.serif": ["Times", "STIXGeneral"], "mathtext.fontset": "stix",

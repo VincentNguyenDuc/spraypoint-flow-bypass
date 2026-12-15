@@ -212,3 +212,33 @@ Note:
 # Questions?
 
 Vincent Nguyen, Yusong Yan, Cheng Peng
+
+Note:
+Backup slides follow, for questions: who gains and who pays in every setting, by pair kind, small flows and then large flows.
+
+---
+
+<!-- .slide: class="compact" -->
+
+## Backup: who gains and who pays, small flows
+
+<div class="figure-card tall"><img src="figures/pair-small.svg" alt="Heatmaps of the bypass's gain and cost for small flows, by pair kind and setting, at every load and S"></div>
+
+<p class="caption">Left: median cut, flows with no timeout (µs). Right: extra timeouts (points). Blue: better than no bypass.</p>
+
+Note:
+Every setting of the ns-3 sweep, by router pair. Rows: pair kind (1 hop, 2 hops by k, 3 hops), then the setting. Columns: load, then S. Alt-click to zoom in.
+The gain is everywhere: a few µs at low S, up to about 20 µs. The cost sits in the matchings rows for pairs with one shortest path (neighbors and 2-hop pairs with k = 1): up to 60+ points of extra timeouts at S = 30% and load 0.9. Pairs with k ≥ 3 and clique or hubs barely pay.
+
+---
+
+<!-- .slide: class="compact" -->
+
+## Backup: who gains and who pays, large flows
+
+<div class="figure-card tall"><img src="figures/pair-large.svg" alt="Heatmaps of the bypass's gain and cost for large flows, by pair kind and setting, at every load and S"></div>
+
+<p class="caption">Left: median cut, flows with no timeout (µs). Right: extra timeouts (points). Blue: better than no bypass.</p>
+
+Note:
+Same layout for large flows. Their median falls, by up to hundreds of µs at high S and load: the small bytes leave Spraypoint's paths. Their cost is again in the matchings rows, smaller than for small flows: up to about 20 points, for neighbors at S = 30%.

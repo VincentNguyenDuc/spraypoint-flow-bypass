@@ -23,6 +23,7 @@ The charts read `public/data/*.json`, which the analysis notebooks write in thei
 |---|---|
 | `data/model.json` | `experiments/analysis/01-model.ipynb` |
 | `data/ns3.json`, `data/load-aware.json` | `experiments/analysis/02-ns3.ipynb` |
+| `figures/pair-small.svg`, `figures/pair-large.svg` (backup slides) | `experiments/analysis/02-ns3.ipynb` |
 
 After new results come in, rerun the notebook, for example:
 
