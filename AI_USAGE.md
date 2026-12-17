@@ -29,4 +29,6 @@ it.
 - **Analysis.** Computed tables and drew figures in the notebooks, and explained what
   the results showed; we decided what to keep and how to read it.
 - **Explanations.** Explained papers in-depth and our teammates' code from the git history.
+- **Formatting.** Formatted the report in LaTeX: the page layout, tables and figure
+  placement.
   
