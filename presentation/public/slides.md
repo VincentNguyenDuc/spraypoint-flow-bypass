@@ -219,6 +219,18 @@ Backup slides follow, for questions: who gains and who pays in every setting, by
 
 ---
 
+## AI disclosure
+
+<p class="lead">We used AI (Claude Code) to create these slides, based on our report</p>
+
+- **We wrote the layout we wanted:** which slides, in what order, and what each one shows
+- **The AI built the slides from it:** text, diagrams and charts, which we then reviewed and revised
+
+Note:
+How we used AI for the code, experiments and report is in the report's appendix.
+
+---
+
 <!-- .slide: class="compact" -->
 
 ## Backup: who gains and who pays, small flows
