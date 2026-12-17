@@ -26,22 +26,9 @@
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 
-\setlist{itemsep=0.2em,topsep=0.3em}
-\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup{font=small,labelfont=bf}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
-% Tighter headings, as in most two-column papers.
-\makeatletter
-\renewcommand{\section}{\@startsection{section}{1}{\z@}%
-  {-1.6ex \@plus -0.5ex \@minus -0.2ex}{0.8ex \@plus 0.2ex}%
-{\normalfont\large\bfseries}}
-\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}%
-  {-1.3ex \@plus -0.4ex \@minus -0.2ex}{0.5ex \@plus 0.2ex}%
-{\normalfont\normalsize\bfseries}}
-\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}%
-  {1.0ex \@plus 0.5ex \@minus 0.2ex}{-1em}%
-{\normalfont\normalsize\bfseries}}
-\makeatother
 \newcommand{\sumu}{\textstyle\sum_i \mu_i}
 % Section references read as "Section 3".
 \newcommand{\secref}[1]{Section~\ref{#1}}
@@ -67,7 +54,6 @@
 \input{sections/learnings}
 
 \footnotesize
-\setlength{\bibsep}{2pt}
 \bibliographystyle{plainnat}
 \bibliography{refs}
 
